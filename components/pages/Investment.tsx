@@ -287,6 +287,15 @@ export default function Investment({ apt, year, onChanged }: Props) {
 
       <section className="panel" aria-label={t('inv.since')}>
         <Heading info={<Info about={t('inv.since')}>{t('inv.sinceInfo', { year })}</Info>}>{t('inv.since')}</Heading>
+        {s.debtFreePrice !== s.purchasePrice && (
+          <div className="kv">
+            <span>
+              {t('inv.row.debtFreePrice')}
+              <Info about={t('inv.row.debtFreePrice')}>{t('inv.row.debtFreePriceInfo')}</Info>
+            </span>
+            <span className="num">{eur(s.debtFreePrice)}</span>
+          </div>
+        )}
         <div className="kv">
           <span>{t('inv.row.invested')}</span>
           <span className="num">{eur(s.invested)}</span>
@@ -340,18 +349,22 @@ export default function Investment({ apt, year, onChanged }: Props) {
 /** The viewer's own loan and estimated value, and the year's figures from the bank's statement: saved with one button. */
 function LoanForm({ apt, year, onChanged }: Props) {
   const { t } = useI18n();
-  const keptDetails = apt.myInvestment ?? { loanAmount: 0, marketValue: 0 };
+  const keptDetails = apt.myInvestment ?? { loanAmount: 0, marketValue: 0, debtShare: 0 };
   const keptYear = apt.myLoanYears.find((l) => l.year === year) ?? { amortization: 0, balance: 0 };
   const [loanAmount, setLoanAmount] = useState(text(keptDetails.loanAmount));
   const [marketValue, setMarketValue] = useState(text(keptDetails.marketValue));
+  const [debtShare, setDebtShare] = useState(text(keptDetails.debtShare));
   const [amortization, setAmortization] = useState(text(keptYear.amortization));
   const [balance, setBalance] = useState(text(keptYear.balance));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const details = { loanAmount: Number(loanAmount), marketValue: Number(marketValue) };
+  const details = { loanAmount: Number(loanAmount), marketValue: Number(marketValue), debtShare: Number(debtShare) };
   const loan = { amortization: Number(amortization), balance: Number(balance) };
-  const detailsSaved = details.loanAmount === keptDetails.loanAmount && details.marketValue === keptDetails.marketValue;
+  const detailsSaved =
+    details.loanAmount === keptDetails.loanAmount &&
+    details.marketValue === keptDetails.marketValue &&
+    details.debtShare === keptDetails.debtShare;
   const yearSaved = loan.amortization === keptYear.amortization && loan.balance === keptYear.balance;
   const anythingKept = apt.myInvestment !== null || apt.myLoanYears.some((l) => l.year === year);
 
@@ -394,8 +407,8 @@ function LoanForm({ apt, year, onChanged }: Props) {
           {field('inv-loan', loanAmount, setLoanAmount)}
         </div>
         <div>
-          <label htmlFor="inv-value">{t('inv.marketValue')}</label>
-          {field('inv-value', marketValue, setMarketValue)}
+          <label htmlFor="inv-debt-share">{t('inv.debtShare')}</label>
+          {field('inv-debt-share', debtShare, setDebtShare)}
         </div>
       </div>
       <div className="cols fields">
@@ -408,6 +421,8 @@ function LoanForm({ apt, year, onChanged }: Props) {
           {field('inv-balance', balance, setBalance)}
         </div>
       </div>
+      <label htmlFor="inv-value">{t('inv.marketValue')}</label>
+      {field('inv-value', marketValue, setMarketValue)}
       <ErrorNote message={error} />
       <div className="form-foot">
         <button className="btn primary small" disabled={busy || (detailsSaved && yearSaved)} onClick={save}>

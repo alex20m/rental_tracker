@@ -168,6 +168,8 @@ export interface LoanYear {
 export interface InvestmentDetails {
   loanAmount: number; // EUR borrowed for the purchase; 0 = not given
   marketValue: number; // EUR the owner's part is worth now, as they estimate it; 0 = not given
+  /** EUR of the housing company's loan on the owner's part at the purchase (yhtiölainaosuus); with the price, the debt-free price. */
+  debtShare: number;
 }
 
 /** A ledger with what the sale of the apartment is worked out from. */

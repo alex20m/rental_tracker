@@ -206,15 +206,16 @@ describe("a year's cash flow", () => {
 });
 
 describe('the investment since it was bought', () => {
-  // Bought in June 2024 for 100 000 € with 80 000 € of loan; 2 000 € of
-  // transfer tax and fees; worth 110 000 € now.
+  // Bought in June 2024 for 100 000 € (120 000 € debt-free, with the flat's
+  // 20 000 € share of the housing company's loan) with 80 000 € of loan;
+  // 2 000 € of transfer tax and fees; worth 110 000 € now.
   const bought = ledger({
     mySale: { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 },
     acquisitionCosts: [
       { id: 'tt', date: '2024-06-01', kind: 'transfer_tax', description: '', amount: 1500, hasPhoto: false },
       { id: 'fee', date: '2024-06-01', kind: 'purchase_fees', description: '', amount: 500, hasPhoto: false },
     ],
-    myInvestment: { loanAmount: 80000, marketValue: 110000 },
+    myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000 },
     myLoanYears: [
       { year: 2024, amortization: 2000, balance: 78000 },
       { year: 2025, amortization: 4000, balance: 74000 },
@@ -268,8 +269,8 @@ describe('the investment since it was bought', () => {
 
   it("gives the year's yields and the loan's share of the value in percent, to a tenth", () => {
     expect(investmentSummary(bought, 2025, today).ratios).toEqual({
-      grossYield: 0.8, // 800 / 100 000
-      netYield: 0.6, // 600 of net operating income / 102 000 put in
+      grossYield: 8, // one month logged, 800 a month: 9 600 a year / 120 000 debt-free
+      netYield: 7.9, // 9 600 less no maintenance charge / (120 000 + 1 500 of transfer tax)
       cashOnCash: -15.5, // (−3 580 left + 180 of tax) / 22 000 of own money
       loanToValue: 67.3, // 74 000 / 110 000
     });
@@ -315,7 +316,7 @@ describe('the investment since it was bought', () => {
     expect(s.equityNow).toBeNull();
     expect(s.totalReturn).toBeNull();
     expect(s.ratios.loanToValue).toBeNull();
-    expect(s.ratios.grossYield).toBe(0.7);
+    expect(s.ratios.grossYield).toBe(8); // 800 a month, 9 600 a year, / 120 000
     // No loan: all of it is own money. 560 left after 240 of tax, against 120 000.
     expect(s.ratios.cashOnCash).toBe(0.7);
   });
@@ -329,7 +330,7 @@ describe('the investment since it was bought', () => {
 
   it('takes the loan at purchase as the balance until a year-end balance is given', () => {
     const s = investmentSummary(
-      ledger({ myInvestment: { loanAmount: 50000, marketValue: 100000 } }),
+      ledger({ myInvestment: { loanAmount: 50000, marketValue: 100000, debtShare: 0 } }),
       2025,
       today,
     );
@@ -343,7 +344,7 @@ describe('the investment since it was bought', () => {
     const s = investmentSummary(
       ledger({
         mySale: { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 },
-        myInvestment: { loanAmount: 100000, marketValue: 0 },
+        myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0 },
         rents: [rent('2025-01', 800, '2025-01-02')],
       }),
       2025,
@@ -436,5 +437,63 @@ describe('the costs of a year by kind', () => {
 
   it('is empty in a year without costs', () => {
     expect(costsByCategory(ledger(), 2025)).toEqual([]);
+  });
+});
+
+describe('the yields, as Finnish brokers and Suomen Vuokranantajat count them', () => {
+  const bought = { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 };
+  const monthly = (from: number, to: number, category: CostEntry['category'], amount: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => cost(`2025-${String(from + i).padStart(2, '0')}-05`, category, amount));
+  const rents = (from: number, to: number, amount = 800) =>
+    Array.from({ length: to - from + 1 }, (_, i) => {
+      const m = `2025-${String(from + i).padStart(2, '0')}`;
+      return rent(m, amount, `${m}-02`);
+    });
+
+  it('sets the rent against the debt-free price, and the rent less the maintenance charge against it with the transfer tax', () => {
+    const s = investmentSummary(
+      ledger({
+        mySale: bought,
+        myInvestment: { loanAmount: 0, marketValue: 0, debtShare: 20000 },
+        acquisitionCosts: [{ id: 'tt', date: '2024-06-01', kind: 'transfer_tax', description: '', amount: 1800, hasPhoto: false }],
+        rents: rents(1, 12),
+        costs: [
+          ...monthly(1, 12, 'maintenance_charge', 150),
+          // None of these lowers the yields: water, repairs, the loan and the company's loan in the financing charge.
+          ...monthly(1, 12, 'water_charge', 20),
+          ...monthly(1, 12, 'financing_charge', 100),
+          cost('2025-04-01', 'repairs', 500),
+          cost('2025-05-01', 'loan_interest', 1000),
+        ],
+      }),
+      2025,
+      today,
+    );
+    expect(s.debtFreePrice).toBe(120000);
+    expect(s.ratios.grossYield).toBe(8); // 9 600 / 120 000
+    expect(s.ratios.netYield).toBe(6.4); // (9 600 − 1 800) / (120 000 + 1 800)
+  });
+
+  it('makes a part year a whole one, by the months logged in it', () => {
+    // Let from July: six months of 800 and of a 150 maintenance charge, as twelve.
+    const s = investmentSummary(
+      ledger({ mySale: bought, rents: rents(7, 12), costs: monthly(7, 12, 'maintenance_charge', 150) }),
+      2025,
+      today,
+    );
+    expect(s.ratios.grossYield).toBe(9.6); // 9 600 / 100 000
+    expect(s.ratios.netYield).toBe(7.8); // (9 600 − 1 800) / 100 000
+  });
+
+  it('counts a vacant month among the months, so a vacancy lowers the yield', () => {
+    const vacant = { month: '2025-12', status: 'vacant' as const, amount: 0, receivedDate: '', note: '' };
+    const s = investmentSummary(ledger({ mySale: bought, rents: [...rents(1, 11), vacant] }), 2025, today);
+    expect(s.ratios.grossYield).toBe(8.8); // 8 800 over twelve months / 100 000
+  });
+
+  it('has no yields in a year with no month logged', () => {
+    const s = investmentSummary(ledger({ mySale: bought }), 2025, today);
+    expect(s.ratios.grossYield).toBeNull();
+    expect(s.ratios.netYield).toBeNull();
   });
 });

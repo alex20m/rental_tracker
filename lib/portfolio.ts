@@ -315,7 +315,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
         ),
         db.query('select 1 from purchase_photos where apartment_id = $1 and user_id = $2', [apartmentId, userId]),
         db.query<InvestmentDetails>(
-          `select loan_amount::float8 as "loanAmount", market_value::float8 as "marketValue"
+          `select loan_amount::float8 as "loanAmount", market_value::float8 as "marketValue", debt_share::float8 as "debtShare"
              from investments where apartment_id = $1 and user_id = $2`,
           [apartmentId, userId],
         ),
@@ -549,14 +549,15 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
     /** The owner's own loan at the purchase and estimate of their part's value. A row with nothing in it is removed. */
     async putInvestment(userId: string, apartmentId: string, details: InvestmentDetails): Promise<boolean> {
       if (!(await owns(userId, apartmentId))) return false;
-      if (details.loanAmount === 0 && details.marketValue === 0) {
+      if (details.loanAmount === 0 && details.marketValue === 0 && details.debtShare === 0) {
         await db.query('delete from investments where apartment_id = $1 and user_id = $2', [apartmentId, userId]);
         return true;
       }
       await db.query(
-        `insert into investments (apartment_id, user_id, loan_amount, market_value) values ($1, $2, $3, $4)
-         on conflict (apartment_id, user_id) do update set loan_amount = excluded.loan_amount, market_value = excluded.market_value`,
-        [apartmentId, userId, details.loanAmount, details.marketValue],
+        `insert into investments (apartment_id, user_id, loan_amount, market_value, debt_share) values ($1, $2, $3, $4, $5)
+         on conflict (apartment_id, user_id) do update
+           set loan_amount = excluded.loan_amount, market_value = excluded.market_value, debt_share = excluded.debt_share`,
+        [apartmentId, userId, details.loanAmount, details.marketValue, details.debtShare],
       );
       return true;
     },

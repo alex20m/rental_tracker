@@ -134,7 +134,14 @@ export const saleSchema = z
 export const salePatchSchema = z.union([purchaseSchema, saleSchema]);
 
 /** An owner's own loan at the purchase and their estimate of what their part is worth; 0 is "not given". */
-export const investmentSchema = z.object({ loanAmount: money, marketValue: money }).strict();
+export const investmentSchema = z
+  .object({
+    loanAmount: money,
+    marketValue: money,
+    /** The flat's share of the housing company's loan; a page that does not ask for it yet sends none. */
+    debtShare: money.default(0),
+  })
+  .strict();
 
 /** A tax year in a URL, as the loan statements are given by year. */
 export const loanYearParam = z.string().regex(/^\d{4}$/, 'Expected a year').transform(Number).pipe(z.number().int().min(1900).max(2100));

@@ -309,7 +309,7 @@ export class FakeApi {
     }
     if (sub === 'investment' && !subId && method === 'PUT') {
       const details = body as unknown as NonNullable<ApartmentView['myInvestment']>;
-      apt.myInvestment = details.loanAmount || details.marketValue ? details : null;
+      apt.myInvestment = details.loanAmount || details.marketValue || details.debtShare ? details : null;
       return ok;
     }
     if (sub === 'investment' && subId === 'loan' && leaf && method === 'PUT') {

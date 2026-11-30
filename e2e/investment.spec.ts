@@ -35,14 +35,17 @@ async function openInfo(page: Page, button: Locator) {
 const lengths = (marks: Locator, side: 'width' | 'height') =>
   marks.evaluateAll((els, s) => els.map((e) => Math.round(parseFloat((e as HTMLElement).style[s as 'width']) * 10) / 10), side);
 
-/** Bought in June 2024 for 100 000 € with 80 000 € of loan; 800 € of rent each year, a 200 € repair in March 2025. */
+/**
+ * Bought in June 2024 for 100 000 € (120 000 € debt-free) with 80 000 € of loan; 800 € of rent each year, a 200 €
+ * repair in March 2025.
+ */
 const bought = {
   mySale: { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 },
   acquisitionCosts: [
     { id: 'tt', date: '2024-06-01', kind: 'transfer_tax' as const, description: '', amount: 1500, hasPhoto: false },
     { id: 'fee', date: '2024-06-01', kind: 'purchase_fees' as const, description: '', amount: 500, hasPhoto: false },
   ],
-  myInvestment: { loanAmount: 80000, marketValue: 110000 },
+  myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000 },
   myLoanYears: [
     { year: 2024, amortization: 2000, balance: 78000 },
     { year: 2025, amortization: 4000, balance: 74000 },
@@ -66,8 +69,9 @@ test.describe('the apartment as your investment', () => {
     await expect(hero(page).locator('.kpi')).toHaveText([
       'Rental income800 €',
       'Costs200 €',
-      'Gross yield0,8 %',
-      'Net yield0,6 %',
+      // One month let at 800 €, as a year: 9 600 € against 120 000 € debt-free, and with 1 500 € of transfer tax.
+      'Gross yield8 %',
+      'Net yield7,9 %',
       'Net operating income600 €',
       'Occupancy100 %',
     ]);
@@ -118,10 +122,10 @@ test.describe('the apartment as your investment', () => {
       await page.getByRole('button', { name: 'Meny', exact: true }).click();
       await page.getByRole('navigation', { name: 'Avsnitt' }).getByRole('button', { name: 'Investering', exact: true }).click();
 
-      const top = (label: string) => page.getByLabel(label).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+      const top = (label: string) => page.getByLabel(label, { exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().top));
       // "Lånesaldo 31.12.2025 (€)" takes two lines at this width; its field still sits level with the one beside it.
       expect(await top('Lånesaldo 31.12.2025 (€)')).toBe(await top('Amorterat 2025 (€)'));
-      expect(await top('Uppskattat värde nu (€)')).toBe(await top('Lån vid köpet (€)'));
+      expect(await top('Andel av bolagslån vid köpet (€)')).toBe(await top('Lån vid köpet (€)'));
     });
   });
 
@@ -236,6 +240,7 @@ test.describe('the apartment as your investment', () => {
 
     const since = region(page, 'Since you bought it');
     await expect(since.locator('.kv')).toHaveText([
+      'Debt-free price120 000,00 €',
       'Invested (price and acquisition costs)102 000,00 €',
       'Loan at the purchase−80 000,00 €',
       'Your own money put in22 000,00 €',
@@ -248,6 +253,7 @@ test.describe('the apartment as your investment', () => {
 
     await expect(page.getByLabel('Loan at the purchase (€)')).toHaveValue('80000');
     await expect(page.getByLabel('Estimated value now (€)')).toHaveValue('110000');
+    await expect(page.getByLabel('Share of the company’s loan at purchase (€)')).toHaveValue('20000');
     await expect(page.getByLabel('Repaid in 2025 (€)')).toHaveValue('4000');
     await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('74000');
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
@@ -360,13 +366,14 @@ test.describe('the apartment as your investment', () => {
 
     await page.getByLabel('Loan at the purchase (€)').fill('80000');
     await page.getByLabel('Estimated value now (€)').fill('120000');
+    await page.getByLabel('Share of the company’s loan at purchase (€)').fill('15000');
     await page.getByLabel('Repaid in 2025 (€)').fill('3000');
     await page.getByLabel('Loan left 31.12.2025 (€)').fill('77000.5');
     await save(page).click();
 
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
     expect(api.callsTo('PUT')).toEqual([
-      { call: `PUT /api/apartments/${apt.id}/investment`, body: { loanAmount: 80000, marketValue: 120000 } },
+      { call: `PUT /api/apartments/${apt.id}/investment`, body: { loanAmount: 80000, marketValue: 120000, debtShare: 15000 } },
       { call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { amortization: 3000, balance: 77000.5 } },
     ]);
     await expect(region(page, 'Income statement 2025')).toContainText('Loan repaid−3 000,00 €');
@@ -378,7 +385,7 @@ test.describe('the apartment as your investment', () => {
     await save(page).click();
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
     expect(api.callsTo('PUT')).toEqual([
-      { call: `PUT /api/apartments/${apt.id}/investment`, body: { loanAmount: 80000, marketValue: 125000 } },
+      { call: `PUT /api/apartments/${apt.id}/investment`, body: { loanAmount: 80000, marketValue: 125000, debtShare: 15000 } },
     ]);
 
     api.calls.length = 0;
@@ -393,7 +400,7 @@ test.describe('the apartment as your investment', () => {
   test('forgets the loan and the value once every field is emptied', async ({ page, api }) => {
     const apt = api.addApartment(
       { name: 'Flat' },
-      { myInvestment: { loanAmount: 80000, marketValue: 0 }, myLoanYears: [{ year: 2025, amortization: 1000, balance: 79000 }] },
+      { myInvestment: { loanAmount: 80000, marketValue: 0, debtShare: 0 }, myLoanYears: [{ year: 2025, amortization: 1000, balance: 79000 }] },
     );
     await openInvestment(page);
     await expect(page.getByLabel('Estimated value now (€)')).toHaveValue('');

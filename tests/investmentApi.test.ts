@@ -64,7 +64,7 @@ async function sharedWithBob(): Promise<string> {
   return id;
 }
 
-const details = { loanAmount: 80000, marketValue: 112500.5 };
+const details = { loanAmount: 80000, marketValue: 112500.5, debtShare: 18000 };
 
 async function saveDetails(as: Session, id: string, body: unknown = details) {
   signIn(as);
@@ -90,10 +90,14 @@ describe('the loan and value of an owner’s own investment', () => {
     const id = await createApartment(alice);
     await saveDetails(alice, id);
 
-    await saveDetails(alice, id, { loanAmount: 0, marketValue: 99000 });
-    expect((await view(alice, id)).myInvestment).toEqual({ loanAmount: 0, marketValue: 99000 });
+    await saveDetails(alice, id, { loanAmount: 0, marketValue: 99000, debtShare: 0 });
+    expect((await view(alice, id)).myInvestment).toEqual({ loanAmount: 0, marketValue: 99000, debtShare: 0 });
 
-    await saveDetails(alice, id, { loanAmount: 0, marketValue: 0 });
+    // The company's loan share alone is something kept.
+    await saveDetails(alice, id, { loanAmount: 0, marketValue: 0, debtShare: 5000 });
+    expect((await view(alice, id)).myInvestment).toEqual({ loanAmount: 0, marketValue: 0, debtShare: 5000 });
+
+    await saveDetails(alice, id, { loanAmount: 0, marketValue: 0, debtShare: 0 });
     expect((await view(alice, id)).myInvestment).toBeNull();
     expect(await db.query('select 1 from investments')).toEqual([]);
   });
@@ -106,12 +110,21 @@ describe('the loan and value of an owner’s own investment', () => {
       saveDetails(alice, id, { ...details, marketValue: 1.234 }),
       saveDetails(alice, id, { loanAmount: 1 }),
       saveDetails(alice, id, { ...details, extra: 1 }),
+      saveDetails(alice, id, { ...details, debtShare: -1 }),
       saveDetails(alice, id, '{oops'),
     ]);
 
-    expect(refused.map((r) => r.status)).toEqual([400, 400, 400, 400, 400]);
+    expect(refused.map((r) => r.status)).toEqual([400, 400, 400, 400, 400, 400]);
     expect(await db.query('select 1 from investments')).toEqual([]);
   });
+});
+
+it('takes a save without the company’s loan share, from a page that does not ask for it yet, as none', async () => {
+  const id = await createApartment(alice);
+
+  expect((await saveDetails(alice, id, { loanAmount: 80000, marketValue: 0 })).status).toBe(200);
+
+  expect((await view(alice, id)).myInvestment).toEqual({ loanAmount: 80000, marketValue: 0, debtShare: 0 });
 });
 
 describe('a year of the owner’s own loan', () => {
@@ -167,7 +180,7 @@ describe('the investment’s privacy and lifetime', () => {
     expect(bobSees.myInvestment).toBeNull();
     expect(bobSees.myLoanYears).toEqual([]);
 
-    await saveDetails(bob, id, { loanAmount: 1, marketValue: 2 });
+    await saveDetails(bob, id, { loanAmount: 1, marketValue: 2, debtShare: 3 });
     await saveYear(bob, id, '2025', { amortization: 3, balance: 4 });
     const aliceSees = await view(alice, id);
     expect(aliceSees.myInvestment).toEqual(details);
