@@ -180,7 +180,6 @@ export const sv: Record<MessageKey, string> = {
   'costs.additionInfo':
     'En förbättring av en fastighets byggnad dras inte av för sig: den läggs till byggnadens återstående utgift och skrivs av med den (slå på avskrivning på byggnaden i inställningarna), eller dras av när du säljer.',
   'costs.reason.flatRate': 'Täcks av schablonavdraget för möbler som valts i inställningarna.',
-  'costs.reason.belowMarket': 'Ränta är inte avdragsgill när hyran är lägre än gängse hyra.',
   'costs.kilometres': 'Körda kilometer (valfritt)',
   'costs.kilometresAbout': 'kilometersatsen',
   'costs.kilometresInfo':
@@ -204,8 +203,7 @@ export const sv: Record<MessageKey, string> = {
   'cat.furniture.hint':
     'Högst {limit} €, eller som håller under {minLife} år: dras av direkt. Dyrare: {movableRate} % av det återstående värdet varje år, och hela resten när högst {limit} € återstår. Spara en förteckning över föremålen. Dras inte av om du tar schablonavdraget för möbler.',
   'cat.loan_interest.label': 'Låneräntor',
-  'cat.loan_interest.hint':
-    'Ränta på lån som tagits för hyresbostaden. Den minskar din kapitalinkomst, men deklareras bland ränteavdragen, inte på blanketten för hyresinkomster.',
+  'cat.loan_interest.hint': 'Låneräntor är inte längre en kostnad här: för in dem i ditt lån på investeringssidan, där de sänker vinsten och skatten. Byt kategori på den här kostnaden eller ta bort den.',
   'cat.insurance.label': 'Försäkringar',
   'cat.insurance.hint': 'Försäkring för den uthyrda bostaden eller fastigheten.',
   'cat.brokerage.label': 'Förmedlingsarvode',
@@ -336,7 +334,6 @@ export const sv: Record<MessageKey, string> = {
   'tax.depr.furniture': 'Möbler och hushållsmaskiner, årets andel',
   'tax.depr.furnitureInfo':
     'Föremål över {limit} € dras av med {movableRate} % av det återstående värdet varje år, och hela resten när högst {limit} € återstår.',
-  'tax.separately': 'deklareras separat',
   'tax.deductibleTotal': 'Avdragsgilla totalt',
   'tax.depr.flatRate': 'Möblerad bostad, schablon',
   'tax.depr.flatRateInfo':
@@ -405,7 +402,6 @@ export const sv: Record<MessageKey, string> = {
   'pdf.notDeductible': 'Inte avdragsgillt: {what}',
   'pdf.reason.financing_charge': 'Ett finansieringsvederlag som bostadsaktiebolaget finansierar är ingen kostnad; det höjer anskaffningsutgiften för aktierna.',
   'pdf.reason.furniture': 'Täcks av schablonavdraget för en möblerad bostad.',
-  'pdf.reason.loan_interest': 'Lånets ränta är inte avdragsgill när hyran är lägre än den sedvanliga hyran.',
   'pdf.reason.other': 'Den här kostnaden är inte avdragsgill.',
   'pdf.part.improvements': 'Grundförbättringar, årets del',
   'pdf.part.furniture': 'Möbler och hushållsmaskiner, årets del',
@@ -417,6 +413,7 @@ export const sv: Record<MessageKey, string> = {
   'pdf.result.limit': '+ Avdrag över hyran (inte tillåtna)',
   'pdf.result.income': 'Skattepliktig hyresinkomst',
   'pdf.result.loss': 'Hyresunderskott',
+  'pdf.result.interest': 'Räntor på ditt lån, avdrag från kapitalinkomster',
   'pdf.result.tax': 'Beräknad skatt på kapitalinkomst för din andel',
   'pdf.result.credit': 'Underskottsgottgörelse, högst',
   'pdf.result.estimate': 'Endast en uppskattning: {low}% på kapitalinkomst upp till {limit} EUR och {high}% över det, före övriga kapitalinkomster och avdrag.',
@@ -654,6 +651,7 @@ export const sv: Record<MessageKey, string> = {
   'install.desktop.step2': 'Välj Installera, eller hitta det under webbläsarens ⋮-meny.',
   'install.desktop.step3': 'Rental Tracker öppnas i ett eget fönster.',
   'install.settings': 'Installera appen',
+  'costs.interestMoved': 'Räntor hör till lånet',
   // — investment —
   'inv.debtShare': 'Andel av bolagslån vid köpet (€)',
   'inv.row.debtFreePrice': 'Skuldfritt pris',

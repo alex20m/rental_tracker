@@ -1,7 +1,8 @@
 'use client';
 
 import type { ApartmentView } from '@/lib/domain/types';
-import { computeTax, deductionOf, deductionsOf, eur, ownerShare } from '@/lib/domain/tax';
+import { computeTax, deductionOf, deductionsOf, eur, ownerShare, withLoanInterest } from '@/lib/domain/tax';
+import { deductibleLoanInterest } from '@/lib/domain/investment';
 import { buildChecklist } from '@/lib/domain/checklist';
 import { eurWhole, monthsShort, monthTitle, shortDate } from '@/lib/ui/format';
 import { ruleParams } from '@/lib/ui/ruleParams';
@@ -28,7 +29,7 @@ export default function Home({ apt, year, account, scope, onScope, go }: Props) 
   const i18n = useI18n();
   const { t, lang } = i18n;
   const tax = computeTax(apt, year);
-  const mine = ownerShare(tax, apt.mySharePct);
+  const mine = withLoanInterest(ownerShare(tax, apt.mySharePct), deductibleLoanInterest(apt, year));
   const shared = apt.mySharePct !== 100;
   const whole = shared && scope === 'whole';
   const f = whole ? tax : mine;

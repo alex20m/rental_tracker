@@ -4,7 +4,8 @@ import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
 import { CATEGORIES } from '@/lib/domain/types';
 import type { ApartmentView } from '@/lib/domain/types';
-import { computeTax, ownerShare, round2 } from '@/lib/domain/tax';
+import { computeTax, ownerShare, round2, withLoanInterest } from '@/lib/domain/tax';
+import { deductibleLoanInterest } from '@/lib/domain/investment';
 import type { OwnerShare, TaxResult } from '@/lib/domain/tax';
 import { declarationModel } from '@/lib/domain/declarationModel';
 import { fetchReceipt } from '@/lib/client/api';
@@ -172,10 +173,14 @@ export function buildCsv(apt: ApartmentView, year: number, sharePct: number, rec
   return rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }
 
+/** The owner's figures for their declaration: their share of the apartment's, and their own loan interest for the tax. */
+export const declarationShare = (apt: ApartmentView, t: TaxResult, today: Date = new Date()) =>
+  withLoanInterest(ownerShare(t, apt.mySharePct), deductibleLoanInterest(apt, t.year, today));
+
 /** Zip: declaration PDF + ledger CSV + JSON summary + all receipt images for the year. */
 export async function buildPackage(apt: ApartmentView, year: number, taxpayerName: string, tr: Translator): Promise<Blob> {
   const t = computeTax(apt, year);
-  const share = ownerShare(t, apt.mySharePct);
+  const share = declarationShare(apt, t);
   const zip = new JSZip();
   zip.file(`vuokratulot-ja-menot-${year}.pdf`, buildPdf(apt, t, share, taxpayerName, tr));
 

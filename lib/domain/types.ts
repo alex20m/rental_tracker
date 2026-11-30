@@ -160,8 +160,9 @@ export interface Ledger {
  */
 export interface LoanYear {
   year: number;
-  amortization: number; // EUR paid off the loan during the year
-  balance: number; // EUR left on the loan at the end of the year
+  interest: number | null; // EUR of interest in the year; null = not given
+  amortization: number | null; // EUR paid off the loan during the year; null = not given
+  balance: number | null; // EUR left on the loan at the end of the year; null = not given
 }
 
 /** What the owner tells about their own investment besides the ledger: both optional, both their own part. */
@@ -170,6 +171,12 @@ export interface InvestmentDetails {
   marketValue: number; // EUR the owner's part is worth now, as they estimate it; 0 = not given
   /** EUR of the housing company's loan on the owner's part at the purchase (yhtiölainaosuus); with the price, the debt-free price. */
   debtShare: number;
+  /** EUR a month to the bank, interest and repayment together, when they are not given apart; 0 = not given. */
+  monthlyPayment: number;
+  /** EUR of interest a month, when known apart; 0 = not given. */
+  monthlyInterest: number;
+  /** EUR of repayment a month, when known apart; 0 = not given. */
+  monthlyAmortization: number;
 }
 
 /** A ledger with what the sale of the apartment is worked out from. */
@@ -289,4 +296,10 @@ export const CATEGORIES: Record<CostCategory, { label: string; fi: string; treat
   other: { label: 'Other deductible', fi: 'Muut vähennyskelpoiset menot', treatment: 'expense', shared: false },
 };
 
-export const COST_CATEGORIES = Object.keys(CATEGORIES) as CostCategory[];
+/**
+ * The categories a cost can be logged under. Loan interest is not one any more:
+ * it is the owner's own, entered with their loan on the investment page. A cost
+ * logged as interest before then stays readable (CATEGORIES still names it),
+ * but no estimate counts it.
+ */
+export const COST_CATEGORIES: CostCategory[] = (Object.keys(CATEGORIES) as CostCategory[]).filter((c) => c !== 'loan_interest');

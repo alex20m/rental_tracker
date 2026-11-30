@@ -64,7 +64,7 @@ async function sharedWithBob(): Promise<string> {
   return id;
 }
 
-const details = { loanAmount: 80000, marketValue: 112500.5, debtShare: 18000 };
+const details = { loanAmount: 80000, marketValue: 112500.5, debtShare: 18000, monthlyPayment: 650, monthlyInterest: 0, monthlyAmortization: 0 };
 
 async function saveDetails(as: Session, id: string, body: unknown = details) {
   signIn(as);
@@ -90,14 +90,17 @@ describe('the loan and value of an owner’s own investment', () => {
     const id = await createApartment(alice);
     await saveDetails(alice, id);
 
-    await saveDetails(alice, id, { loanAmount: 0, marketValue: 99000, debtShare: 0 });
-    expect((await view(alice, id)).myInvestment).toEqual({ loanAmount: 0, marketValue: 99000, debtShare: 0 });
+    const none = { loanAmount: 0, marketValue: 0, debtShare: 0, monthlyPayment: 0, monthlyInterest: 0, monthlyAmortization: 0 };
+    await saveDetails(alice, id, { ...none, marketValue: 99000 });
+    expect((await view(alice, id)).myInvestment).toEqual({ ...none, marketValue: 99000 });
 
-    // The company's loan share alone is something kept.
-    await saveDetails(alice, id, { loanAmount: 0, marketValue: 0, debtShare: 5000 });
-    expect((await view(alice, id)).myInvestment).toEqual({ loanAmount: 0, marketValue: 0, debtShare: 5000 });
+    // Any one of them alone is something kept: the company's loan share, or how the loan is paid.
+    await saveDetails(alice, id, { ...none, debtShare: 5000 });
+    expect((await view(alice, id)).myInvestment).toEqual({ ...none, debtShare: 5000 });
+    await saveDetails(alice, id, { ...none, monthlyInterest: 210.5, monthlyAmortization: 439.5 });
+    expect((await view(alice, id)).myInvestment).toEqual({ ...none, monthlyInterest: 210.5, monthlyAmortization: 439.5 });
 
-    await saveDetails(alice, id, { loanAmount: 0, marketValue: 0, debtShare: 0 });
+    await saveDetails(alice, id, none);
     expect((await view(alice, id)).myInvestment).toBeNull();
     expect(await db.query('select 1 from investments')).toEqual([]);
   });
@@ -111,10 +114,12 @@ describe('the loan and value of an owner’s own investment', () => {
       saveDetails(alice, id, { loanAmount: 1 }),
       saveDetails(alice, id, { ...details, extra: 1 }),
       saveDetails(alice, id, { ...details, debtShare: -1 }),
+      saveDetails(alice, id, { ...details, monthlyPayment: 650.001 }),
+      saveDetails(alice, id, { ...details, monthlyInterest: -5 }),
       saveDetails(alice, id, '{oops'),
     ]);
 
-    expect(refused.map((r) => r.status)).toEqual([400, 400, 400, 400, 400, 400]);
+    expect(refused.map((r) => r.status)).toEqual([400, 400, 400, 400, 400, 400, 400, 400]);
     expect(await db.query('select 1 from investments')).toEqual([]);
   });
 });
@@ -124,27 +129,48 @@ it('takes a save without the company’s loan share, from a page that does not a
 
   expect((await saveDetails(alice, id, { loanAmount: 80000, marketValue: 0 })).status).toBe(200);
 
-  expect((await view(alice, id)).myInvestment).toEqual({ loanAmount: 80000, marketValue: 0, debtShare: 0 });
+  expect((await view(alice, id)).myInvestment).toEqual({
+    loanAmount: 80000,
+    marketValue: 0,
+    debtShare: 0,
+    monthlyPayment: 0,
+    monthlyInterest: 0,
+    monthlyAmortization: 0,
+  });
 });
 
 describe('a year of the owner’s own loan', () => {
   it('is listed oldest first, and replaced by saving the same year again', async () => {
     const id = await createApartment(alice);
-    await saveYear(alice, id, '2025', { amortization: 4000, balance: 74000 });
-    await saveYear(alice, id, '2024', { amortization: 2000, balance: 78000 });
-    await saveYear(alice, id, '2025', { amortization: 4100.25, balance: 73899.75 });
+    await saveYear(alice, id, '2025', { interest: 2400, amortization: 4000, balance: 74000 });
+    await saveYear(alice, id, '2024', { interest: null, amortization: 2000, balance: 78000 });
+    await saveYear(alice, id, '2025', { interest: 2390.5, amortization: 4100.25, balance: 73899.75 });
 
     expect((await view(alice, id)).myLoanYears).toEqual([
-      { year: 2024, amortization: 2000, balance: 78000 },
-      { year: 2025, amortization: 4100.25, balance: 73899.75 },
+      { year: 2024, interest: null, amortization: 2000, balance: 78000 },
+      { year: 2025, interest: 2390.5, amortization: 4100.25, balance: 73899.75 },
     ]);
+  });
+
+  it('keeps a figure the statement gives as zero apart from one it leaves out', async () => {
+    const id = await createApartment(alice);
+    await saveYear(alice, id, '2025', { interest: 1800, amortization: 0, balance: null });
+
+    expect((await view(alice, id)).myLoanYears).toEqual([{ year: 2025, interest: 1800, amortization: 0, balance: null }]);
+  });
+
+  it('takes a save without the interest, from a page that does not ask for it yet, as none given', async () => {
+    const id = await createApartment(alice);
+    await saveYear(alice, id, '2025', { amortization: 4000, balance: 74000 });
+
+    expect((await view(alice, id)).myLoanYears).toEqual([{ year: 2025, interest: null, amortization: 4000, balance: 74000 }]);
   });
 
   it('is removed by saving it empty', async () => {
     const id = await createApartment(alice);
-    await saveYear(alice, id, '2025', { amortization: 4000, balance: 74000 });
+    await saveYear(alice, id, '2025', { interest: 2400, amortization: 4000, balance: 74000 });
 
-    expect((await saveYear(alice, id, '2025', { amortization: 0, balance: 0 })).status).toBe(200);
+    expect((await saveYear(alice, id, '2025', { interest: null, amortization: null, balance: null })).status).toBe(200);
 
     expect((await view(alice, id)).myLoanYears).toEqual([]);
     expect(await db.query('select 1 from loan_years')).toEqual([]);
@@ -152,7 +178,7 @@ describe('a year of the owner’s own loan', () => {
 
   it('refuses a year that is not a year, amounts below zero or with fractions of a cent, and unknown fields', async () => {
     const id = await createApartment(alice);
-    const ok = { amortization: 1, balance: 1 };
+    const ok = { interest: 1, amortization: 1, balance: 1 };
 
     const refused = await Promise.all([
       saveYear(alice, id, '25', ok),
@@ -161,8 +187,8 @@ describe('a year of the owner’s own loan', () => {
       saveYear(alice, id, 'next', ok),
       saveYear(alice, id, '2025', { ...ok, amortization: -1 }),
       saveYear(alice, id, '2025', { ...ok, balance: 0.001 }),
-      saveYear(alice, id, '2025', { amortization: 1 }),
-      saveYear(alice, id, '2025', { ...ok, interest: 5 }),
+      saveYear(alice, id, '2025', { ...ok, interest: -5 }),
+      saveYear(alice, id, '2025', { ...ok, rate: 4.2 }),
     ]);
 
     expect(refused.map((r) => r.status)).toEqual([400, 400, 400, 400, 400, 400, 400, 400]);
@@ -180,11 +206,11 @@ describe('the investment’s privacy and lifetime', () => {
     expect(bobSees.myInvestment).toBeNull();
     expect(bobSees.myLoanYears).toEqual([]);
 
-    await saveDetails(bob, id, { loanAmount: 1, marketValue: 2, debtShare: 3 });
+    await saveDetails(bob, id, { ...details, loanAmount: 1, marketValue: 2, debtShare: 3 });
     await saveYear(bob, id, '2025', { amortization: 3, balance: 4 });
     const aliceSees = await view(alice, id);
     expect(aliceSees.myInvestment).toEqual(details);
-    expect(aliceSees.myLoanYears).toEqual([{ year: 2025, amortization: 4000, balance: 74000 }]);
+    expect(aliceSees.myLoanYears).toEqual([{ year: 2025, interest: null, amortization: 4000, balance: 74000 }]);
   });
 
   it('is not reachable by someone who does not own the apartment, nor by someone signed out', async () => {

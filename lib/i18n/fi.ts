@@ -179,7 +179,6 @@ export const fi: Record<MessageKey, string> = {
   'costs.additionInfo':
     'Kiinteistön rakennuksen perusparannusta ei vähennetä erikseen: se lisätään rakennuksen jäljellä olevaan menoon ja poistetaan sen mukana (ota rakennuksen poisto käyttöön asetuksissa), tai vähennetään myytäessä.',
   'costs.reason.flatRate': 'Kuuluu asetuksissa valittuun kalusteiden kiinteään vähennykseen.',
-  'costs.reason.belowMarket': 'Korkoja ei voi vähentää, kun vuokra on käypää vuokraa alempi.',
   'costs.kilometres': 'Ajetut kilometrit (valinnainen)',
   'costs.kilometresAbout': 'kilometrikorvaus',
   'costs.kilometresInfo':
@@ -203,8 +202,7 @@ export const fi: Record<MessageKey, string> = {
   'cat.furniture.hint':
     'Enintään {limit} € tai käyttöikä alle {minLife} vuotta: vähennetään heti. Kalliimmat: {movableRate} % jäljellä olevasta arvosta vuosittain, ja koko loppuosa, kun jäljellä on enintään {limit} €. Pidä luetteloa esineistä. Ei vähennetä, jos käytät kalusteiden kiinteää vähennystä.',
   'cat.loan_interest.label': 'Lainan korot',
-  'cat.loan_interest.hint':
-    'Vuokra-asuntoa varten otetun lainan korot. Ne pienentävät pääomatuloa, mutta ilmoitetaan korkovähennyksissä, ei vuokratulolomakkeella.',
+  'cat.loan_interest.hint': 'Lainan korot eivät ole enää kulu täällä: syötä ne lainaasi Sijoitus-sivulla, jossa ne pienentävät voittoa ja veroa. Vaihda tämän kulun luokka tai poista se.',
   'cat.insurance.label': 'Vakuutukset',
   'cat.insurance.hint': 'Vuokratun asunnon tai kiinteistön vakuutus.',
   'cat.brokerage.label': 'Vuokranvälityspalkkio',
@@ -335,7 +333,6 @@ export const fi: Record<MessageKey, string> = {
   'tax.depr.furniture': 'Kalusteet ja kodinkoneet, tämän vuoden osuus',
   'tax.depr.furnitureInfo':
     'Yli {limit} euron esineistä vähennetään {movableRate} % jäljellä olevasta arvosta vuosittain, ja koko loppuosa, kun jäljellä on enintään {limit} €.',
-  'tax.separately': 'ilmoitetaan erikseen',
   'tax.deductibleTotal': 'Vähennyskelpoiset yhteensä',
   'tax.depr.flatRate': 'Kalustettu asunto, kiinteä määrä',
   'tax.depr.flatRateInfo':
@@ -404,7 +401,6 @@ export const fi: Record<MessageKey, string> = {
   'pdf.notDeductible': 'Ei vähennyskelpoinen: {what}',
   'pdf.reason.financing_charge': 'Taloyhtiön rahoittama rahoitusvastike ei ole kulu; se lisää osakkeiden hankintamenoa.',
   'pdf.reason.furniture': 'Kalustetun asunnon kiinteä vähennys kattaa tämän.',
-  'pdf.reason.loan_interest': 'Lainan korko ei ole vähennyskelpoinen, kun vuokra on alle käyvän vuokran.',
   'pdf.reason.other': 'Tämä kulu ei ole vähennyskelpoinen.',
   'pdf.part.improvements': 'Perusparannukset, tämän vuoden osuus',
   'pdf.part.furniture': 'Kalusteet ja kodinkoneet, tämän vuoden osuus',
@@ -416,6 +412,7 @@ export const fi: Record<MessageKey, string> = {
   'pdf.result.limit': '+ Vuokraa suuremmat vähennykset (ei sallittu)',
   'pdf.result.income': 'Verotettava vuokratulo',
   'pdf.result.loss': 'Vuokraustoiminnan tappio',
+  'pdf.result.interest': 'Lainasi korot, vähennys pääomatuloista',
   'pdf.result.tax': 'Arvioitu pääomatulovero osuudestasi',
   'pdf.result.credit': 'Alijäämähyvitys, enintään',
   'pdf.result.estimate': 'Vain arvio: {low}% pääomatulosta {limit} euroon asti ja {high}% sen ylittävästä osasta, ennen muita pääomatuloja ja vähennyksiä.',
@@ -652,6 +649,7 @@ export const fi: Record<MessageKey, string> = {
   'install.desktop.step2': 'Valitse Asenna tai etsi se selaimen ⋮-valikosta.',
   'install.desktop.step3': 'Rental Tracker avautuu omassa ikkunassaan.',
   'install.settings': 'Asenna sovellus',
+  'costs.interestMoved': 'Korot kuuluvat lainaan',
   // — investment —
   'inv.debtShare': 'Yhtiölainaosuus ostettaessa (€)',
   'inv.row.debtFreePrice': 'Velaton hinta',

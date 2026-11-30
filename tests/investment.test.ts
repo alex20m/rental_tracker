@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cashByMonth, costsByCategory, investmentSummary, investmentYear, type InvestmentLedger } from '@/lib/domain/investment';
+import {
+  cashByMonth,
+  costsByCategory,
+  deductibleLoanInterest,
+  investmentSummary,
+  investmentYear,
+  type InvestmentLedger,
+} from '@/lib/domain/investment';
 import { defaultSettings, type CostEntry, type RentEntry } from '@/lib/domain/types';
 
 const today = new Date('2026-11-24T12:00:00Z');
@@ -37,6 +44,7 @@ describe("a year's profit", () => {
   // 2 400 € of rent received in 2025 — one of it for December 2024, none of
   // what came for December 2025 in January — against costs of every kind.
   const year2025 = ledger({
+    settings: { ...defaultSettings, financingChargeDeductible: true },
     rents: [
       rent('2024-12', 800, '2025-01-05'),
       rent('2025-01', 800, '2025-01-02'),
@@ -46,7 +54,7 @@ describe("a year's profit", () => {
     costs: [
       cost('2025-03-01', 'maintenance_charge', 300),
       cost('2025-04-01', 'repairs', 100),
-      cost('2025-05-01', 'loan_interest', 250),
+      cost('2025-05-01', 'financing_charge', 250),
       cost('2025-06-01', 'improvement', 1000),
       cost('2025-07-01', 'furniture', 2000),
       cost('2024-07-01', 'repairs', 999),
@@ -57,19 +65,19 @@ describe("a year's profit", () => {
     expect(investmentYear(year2025, 2025, today).rentIncome).toBe(2400);
   });
 
-  it('takes every cost paid in the year, the loan interest logged with them included', () => {
+  it('takes every cost paid in the year, the housing company’s financing charge included', () => {
     expect(investmentYear(year2025, 2025, today).runningCosts).toBe(650);
   });
 
   it('splits the running costs into the apartment’s own and its financing, and takes the own ones off the rent for the net operating income', () => {
-    // Loan interest and financing charges pay for the money, not the flat: net operating income is before them.
+    // Financing charges pay the housing company's loan, not the running of the flat: net operating income is before them.
     const y = investmentYear(year2025, 2025, today);
     expect(y.operatingCosts).toBe(400);
     expect(y.financingCosts).toBe(250);
     expect(y.netOperatingIncome).toBe(2000);
   });
 
-  it('counts a financing charge with the loan interest, deductible or not', () => {
+  it('counts a financing charge as financing, deductible or not', () => {
     const y = investmentYear(ledger({ costs: [cost('2025-03-01', 'financing_charge', 120), cost('2025-03-01', 'water_charge', 30)] }), 2025, today);
     expect(y.financingCosts).toBe(120);
     expect(y.operatingCosts).toBe(30);
@@ -120,12 +128,11 @@ describe("a year's profit", () => {
   });
 
   it('counts a cost the tax refuses, because it was still paid', () => {
-    // Below-market rent: the interest is not deductible, so the tax is on the whole rent.
+    // A financing charge the housing company funds is not deductible, so the tax is on the whole rent.
     const y = investmentYear(
       ledger({
-        settings: { ...defaultSettings, belowMarketRent: true },
         rents: [rent('2025-01', 2400, '2025-01-02')],
-        costs: [cost('2025-05-01', 'loan_interest', 250)],
+        costs: [cost('2025-05-01', 'financing_charge', 250)],
       }),
       2025,
       today,
@@ -181,8 +188,8 @@ describe("a year's cash flow", () => {
   const withLoan = ledger({
     rents: [rent('2025-01', 10000, '2025-01-02')],
     myLoanYears: [
-      { year: 2024, amortization: 5000, balance: 95000 },
-      { year: 2025, amortization: 6000, balance: 89000 },
+      { year: 2024, interest: null, amortization: 5000, balance: 95000 },
+      { year: 2025, interest: null, amortization: 6000, balance: 89000 },
     ],
   });
 
@@ -205,6 +212,68 @@ describe("a year's cash flow", () => {
   });
 });
 
+describe("a year's loan, as the owner entered it", () => {
+  // 10 000 € of rent in 2025 and nothing else: 3 000 € of tax without a loan.
+  const withLoan = (loan: Partial<InvestmentLedger['myInvestment'] & object>, years: InvestmentLedger['myLoanYears'] = []) =>
+    ledger({
+      rents: [rent('2025-01', 10000, '2025-01-02')],
+      myInvestment: { loanAmount: 0, marketValue: 0, debtShare: 0, monthlyPayment: 0, monthlyInterest: 0, monthlyAmortization: 0, ...loan },
+      myLoanYears: years,
+    });
+
+  it('takes the interest from the statement off the profit and the tax, and the repayment off the cash flow only', () => {
+    const y = investmentYear(withLoan({}, [{ year: 2025, interest: 2000, amortization: 4000, balance: 90000 }]), 2025, today);
+    expect(y.loanInterest).toBe(2000);
+    expect(y.profitBeforeTax).toBe(8000);
+    expect(y.tax).toBe(2400); // 30 % of 10 000 − 2 000: the interest is deducted
+    expect(y.profitAfterTax).toBe(5600);
+    expect(y.amortization).toBe(4000);
+    expect(y.cashFlow).toBe(1600);
+    expect(y.interestGiven).toBe(true);
+    // Not a cost of the flat: the running costs and the net operating income are before it.
+    expect(y.runningCosts).toBe(0);
+    expect(y.netOperatingIncome).toBe(10000);
+  });
+
+  it('takes interest and repayment entered a month apart, each for every month', () => {
+    const y = investmentYear(withLoan({ monthlyInterest: 150, monthlyAmortization: 350 }), 2025, today);
+    expect(y.loanInterest).toBe(1800);
+    expect(y.amortization).toBe(4200);
+    // 10 000 − 1 800 of interest = 8 200, less 2 460 of tax, less 4 200 repaid.
+    expect(y.cashFlow).toBe(1540);
+  });
+
+  it('takes one monthly payment off the cash flow whole, and the profit and the tax without any interest', () => {
+    // 650 € a month, interest and repayment together: nothing of it is taken as interest.
+    const y = investmentYear(withLoan({ monthlyPayment: 650 }), 2025, today);
+    expect(y.loanPayments).toBe(7800);
+    expect(y.loanInterest).toBe(0);
+    expect(y.interestGiven).toBe(false);
+    expect(y.profitAfterTax).toBe(7000);
+    expect(y.amortization).toBe(7800); // the whole payment, as nothing of it is known to be interest
+    expect(y.cashFlow).toBe(-800);
+  });
+
+  it('deducts no interest from the tax when the rent is below the usual rent, though the interest is still paid', () => {
+    const below = withLoan({}, [{ year: 2025, interest: 2000, amortization: 4000, balance: 90000 }]);
+    below.settings = { ...below.settings, belowMarketRent: true };
+    const y = investmentYear(below, 2025, today);
+    expect(deductibleLoanInterest(below, 2025, today)).toBe(0);
+    expect(y.tax).toBe(3000); // 30 % of the whole 10 000
+    expect(y.profitBeforeTax).toBe(8000);
+    expect(deductibleLoanInterest(withLoan({}, [{ year: 2025, interest: 2000, amortization: null, balance: null }]), 2025, today)).toBe(2000);
+  });
+
+  it('leaves a loan logged as a cost before interest moved to the loan out of the costs', () => {
+    const y = investmentYear(ledger({ rents: [rent('2025-01', 1000, '2025-01-02')], costs: [cost('2025-03-01', 'loan_interest', 250)] }), 2025, today);
+    expect(y.runningCosts).toBe(0);
+    expect(y.loanInterest).toBe(0);
+    expect(y.profitBeforeTax).toBe(1000);
+    expect(costsByCategory(ledger({ costs: [cost('2025-03-01', 'loan_interest', 250)] }), 2025)).toEqual([]);
+  });
+});
+
+
 describe('the investment since it was bought', () => {
   // Bought in June 2024 for 100 000 € (120 000 € debt-free, with the flat's
   // 20 000 € share of the housing company's loan) with 80 000 € of loan;
@@ -215,10 +284,10 @@ describe('the investment since it was bought', () => {
       { id: 'tt', date: '2024-06-01', kind: 'transfer_tax', description: '', amount: 1500, hasPhoto: false },
       { id: 'fee', date: '2024-06-01', kind: 'purchase_fees', description: '', amount: 500, hasPhoto: false },
     ],
-    myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000 },
+    myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000, monthlyPayment: 0, monthlyInterest: 0, monthlyAmortization: 0 },
     myLoanYears: [
-      { year: 2024, amortization: 2000, balance: 78000 },
-      { year: 2025, amortization: 4000, balance: 74000 },
+      { year: 2024, interest: null, amortization: 2000, balance: 78000 },
+      { year: 2025, interest: null, amortization: 4000, balance: 74000 },
     ],
     rents: [rent('2024-07', 800, '2024-07-02'), rent('2025-01', 800, '2025-01-02')],
     costs: [cost('2025-03-01', 'repairs', 200)],
@@ -240,6 +309,7 @@ describe('the investment since it was bought', () => {
       financingCosts: 0,
       netOperatingIncome: 1400,
       investments: 0,
+      loanInterest: 0,
       profitBeforeTax: 1400,
       tax: 420,
       profitAfterTax: 980,
@@ -330,7 +400,7 @@ describe('the investment since it was bought', () => {
 
   it('takes the loan at purchase as the balance until a year-end balance is given', () => {
     const s = investmentSummary(
-      ledger({ myInvestment: { loanAmount: 50000, marketValue: 100000, debtShare: 0 } }),
+      ledger({ myInvestment: { loanAmount: 50000, marketValue: 100000, debtShare: 0, monthlyPayment: 0, monthlyInterest: 0, monthlyAmortization: 0 } }),
       2025,
       today,
     );
@@ -344,7 +414,7 @@ describe('the investment since it was bought', () => {
     const s = investmentSummary(
       ledger({
         mySale: { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 },
-        myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0 },
+        myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, monthlyPayment: 0, monthlyInterest: 0, monthlyAmortization: 0 },
         rents: [rent('2025-01', 800, '2025-01-02')],
       }),
       2025,
@@ -355,9 +425,8 @@ describe('the investment since it was bought', () => {
   });
 });
 
-describe('the money on the account month by month', () => {
-  // A rent of 800 € a month, December's paid in January; a repair in February
-  // and an improvement in March; 1 200 € paid off the loan in the year.
+describe('the rent and the costs month by month', () => {
+  // A rent of 800 € a month, December's paid in January; a repair in February and an improvement in March.
   const spring = ledger({
     rents: [
       rent('2024-12', 800, '2025-01-05'),
@@ -365,24 +434,23 @@ describe('the money on the account month by month', () => {
       rent('2025-02', 800, '2025-02-02'),
       rent('2025-03', 800, '2025-03-02'),
     ],
-    costs: [cost('2025-02-10', 'repairs', 300), cost('2025-03-01', 'improvement', 1200)],
-    myLoanYears: [{ year: 2025, amortization: 1200, balance: 50000 }],
+    costs: [cost('2025-02-10', 'repairs', 300), cost('2025-03-01', 'improvement', 1200), cost('2025-03-01', 'loan_interest', 99)],
   });
 
-  it('runs to this month in the current year, each month its rent in, its costs out and a twelfth of the tax and the repayment', () => {
-    // The year: 3 200 € of rent, 1 500 € of costs, tax 30 % of 3 200 − 300 − 120 = 834 €.
+  it('runs to this month in the current year, the rent in the month received and the costs in the month paid', () => {
     expect(cashByMonth(spring, 2025, new Date('2025-03-15T12:00:00Z'))).toEqual([
-      { month: 1, rentIn: 1600, costsOut: 0, taxOut: 69.5, amortization: 100, net: 1430.5, cumulative: 1430.5 },
-      { month: 2, rentIn: 800, costsOut: 300, taxOut: 69.5, amortization: 100, net: 330.5, cumulative: 1761 },
-      { month: 3, rentIn: 800, costsOut: 1200, taxOut: 69.5, amortization: 100, net: -569.5, cumulative: 1191.5 },
+      { month: 1, rentIn: 1600, costsOut: 0 },
+      { month: 2, rentIn: 800, costsOut: 300 },
+      { month: 3, rentIn: 800, costsOut: 1200 },
     ]);
   });
 
-  it('runs all twelve months of a past year and ends on what was left on the account', () => {
+  it('runs all twelve months of a past year, adding up to the year', () => {
     const months = cashByMonth(spring, 2025, today);
     expect(months).toHaveLength(12);
-    expect(months[11]!.cumulative).toBe(-334);
-    expect(investmentYear(spring, 2025, today).cashFlow).toBe(-334);
+    const y = investmentYear(spring, 2025, today);
+    expect(months.reduce((a, m) => a + m.rentIn, 0)).toBe(y.rentIncome);
+    expect(months.reduce((a, m) => a + m.costsOut, 0)).toBe(y.runningCosts + y.investments);
   });
 
   it('has no months yet in a year that has not begun', () => {
@@ -390,24 +458,21 @@ describe('the money on the account month by month', () => {
   });
 
   it("is the owner's part, rounded so the months add up to the year", () => {
-    const months = cashByMonth(
-      ledger({ mySharePct: 50, rents: [rent('2025-01', 100.01, '2025-01-02'), rent('2025-02', 100.01, '2025-02-02')] }),
-      2025,
-      today,
-    );
+    const halves = ledger({ mySharePct: 50, rents: [rent('2025-01', 100.01, '2025-01-02'), rent('2025-02', 100.01, '2025-02-02')] });
+    const months = cashByMonth(halves, 2025, today);
     expect(months[0]!.rentIn).toBe(50.01);
     expect(months[1]!.rentIn).toBe(50.0);
-    expect(months[11]!.cumulative).toBe(investmentYear(ledger({ mySharePct: 50, rents: [rent('2025-01', 100.01, '2025-01-02'), rent('2025-02', 100.01, '2025-02-02')] }), 2025, today).cashFlow);
+    expect(investmentYear(halves, 2025, today).rentIncome).toBe(100.01);
   });
 });
 
 describe('the costs of a year by kind', () => {
-  it('lists every kind paid in the year, the largest first, improvements and loan interest included', () => {
+  it('lists every kind paid in the year, the largest first, improvements and financing charges included', () => {
     const year = ledger({
       costs: [
         cost('2025-03-01', 'maintenance_charge', 300),
         cost('2025-04-01', 'repairs', 100),
-        cost('2025-05-01', 'loan_interest', 250),
+        cost('2025-05-01', 'financing_charge', 250),
         cost('2025-06-01', 'improvement', 1000),
         cost('2025-07-01', 'furniture', 2000),
         cost('2025-08-01', 'repairs', 50),
@@ -418,7 +483,7 @@ describe('the costs of a year by kind', () => {
       { category: 'furniture', amount: 2000 },
       { category: 'improvement', amount: 1000 },
       { category: 'maintenance_charge', amount: 300 },
-      { category: 'loan_interest', amount: 250 },
+      { category: 'financing_charge', amount: 250 },
       { category: 'repairs', amount: 150 },
     ]);
   });
@@ -454,7 +519,7 @@ describe('the yields, as Finnish brokers and Suomen Vuokranantajat count them', 
     const s = investmentSummary(
       ledger({
         mySale: bought,
-        myInvestment: { loanAmount: 0, marketValue: 0, debtShare: 20000 },
+        myInvestment: { loanAmount: 0, marketValue: 0, debtShare: 20000, monthlyPayment: 0, monthlyInterest: 0, monthlyAmortization: 0 },
         acquisitionCosts: [{ id: 'tt', date: '2024-06-01', kind: 'transfer_tax', description: '', amount: 1800, hasPhoto: false }],
         rents: rents(1, 12),
         costs: [
@@ -463,7 +528,6 @@ describe('the yields, as Finnish brokers and Suomen Vuokranantajat count them', 
           ...monthly(1, 12, 'water_charge', 20),
           ...monthly(1, 12, 'financing_charge', 100),
           cost('2025-04-01', 'repairs', 500),
-          cost('2025-05-01', 'loan_interest', 1000),
         ],
       }),
       2025,

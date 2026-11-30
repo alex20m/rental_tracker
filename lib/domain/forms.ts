@@ -1,4 +1,3 @@
-import { CATEGORIES } from './types';
 import type { CostCategory, RentEntry } from './types';
 import { depreciationDetail, movableDetail } from './tax';
 import type { DepreciationDetail, OwnerShare } from './tax';
@@ -26,7 +25,7 @@ export interface DeclarationFigures {
   otherParts: OtherPart[];
   /** 3.3 (7K): the year's depreciation of the building and of loose property. 0 on 7H, where it is in 2.5. */
   depreciation: number;
-  /** Declared as interest on debts, not on the form. */
+  /** The owner's loan interest, from their loan: declared as interest on debts (pre-filled by the bank), not on the form. */
   interest: number;
   /** Rent below the usual: the rows above must come down by this much in total. */
   limitReduction: number;
@@ -50,15 +49,13 @@ export function declarationFigures(form: '7H' | '7K', share: OwnerShare, ledger?
   const deductible = share.lines.filter((l) => l.deductible);
   const of = (...cats: CostCategory[]) => round2(deductible.filter((l) => cats.includes(l.category)).reduce((a, l) => a + l.amount, 0));
   const kind = (k: string) => share.depreciationLines.find((d) => d.kind === k)?.amount ?? 0;
-  const isSeparate = (c: CostCategory) => CATEGORIES[c].treatment === 'interest';
   const otherCategories = deductible
-    .filter((l) => !isSeparate(l.category) && l.category !== 'repairs' && !(form === '7H' && ['maintenance_charge', 'water_charge', 'financing_charge'].includes(l.category)))
+    .filter((l) => l.category !== 'repairs' && !(form === '7H' && ['maintenance_charge', 'water_charge', 'financing_charge'].includes(l.category)))
     .map((l): OtherPart => ({ kind: 'category', category: l.category, amount: l.amount }));
   const depreciationParts: OtherPart[] = (form === '7H' ? (['improvements', 'furniture', 'flatRate'] as const) : (['flatRate'] as const))
     .map((k): OtherPart => ({ kind: k, amount: kind(k) }))
     .filter((p) => p.amount !== 0);
   const otherParts = [...otherCategories, ...depreciationParts];
-  const interest = of('loan_interest');
   const scale = (n: number) => round2((n * share.sharePct) / 100);
   // Rows 4.2, 4.3 and 4.5 are the owner's share to the cent; 4.4 and 4.6 are worked out from
   // those, so the rows add up on the form as the owner files it.
@@ -78,9 +75,9 @@ export function declarationFigures(form: '7H' | '7K', share: OwnerShare, ledger?
     other: round2(otherParts.reduce((a, p) => a + p.amount, 0)),
     otherParts,
     depreciation: form === '7K' ? round2(kind('building') + kind('furniture') + kind('improvements')) : 0,
-    interest,
+    interest: share.loanInterest ?? 0,
     limitReduction: share.limitAdjustment,
-    netBeforeInterest: round2(share.netIncome + interest),
+    netBeforeInterest: share.netIncome,
     buildingRows: detail && { cost: scale(detail.cost), ...rows(detail), rate: detail.rate },
     movableRows: rows(movable ?? { start: 0, added: 0, part: 0 }),
   };

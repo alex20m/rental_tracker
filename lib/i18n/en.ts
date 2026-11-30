@@ -183,7 +183,6 @@ export const en = {
   'costs.additionInfo':
     'An improvement to a property’s building is not deducted on its own: it is added to the building’s remaining cost and depreciated with it (switch building depreciation on in Settings), or deducted when you sell.',
   'costs.reason.flatRate': 'Covered by the flat-rate furniture deduction chosen in Settings.',
-  'costs.reason.belowMarket': 'Interest is not deductible when the rent is below the usual rent.',
   'costs.kilometres': 'Kilometres driven (optional)',
   'costs.kilometresAbout': 'the kilometre rate',
   'costs.kilometresInfo':
@@ -207,8 +206,7 @@ export const en = {
   'cat.furniture.hint':
     'Up to €{limit}, or lasting under {minLife} years: deducted at once. Dearer: {movableRate} % of what is left of its value each year, and all of it once no more than €{limit} is left. Keep a list of the items. Not deducted when you take the flat-rate furniture deduction.',
   'cat.loan_interest.label': 'Loan interest',
-  'cat.loan_interest.hint':
-    'Interest on a loan taken for the rental flat. It lowers your capital income, but is declared with the interest deductions, not on the rental income form.',
+  'cat.loan_interest.hint': 'Loan interest is no longer a cost here: enter it with your loan on the Investment page, where it lowers the profit and the tax. Change this cost’s category or delete it.',
   'cat.insurance.label': 'Insurance',
   'cat.insurance.hint': 'Insurance on the rented flat or property.',
   'cat.brokerage.label': 'Letting agent fee',
@@ -339,7 +337,6 @@ export const en = {
   'tax.depr.furniture': 'Furniture & appliances, this year’s part',
   'tax.depr.furnitureInfo':
     'Items over €{limit} are deducted at {movableRate} % of what is left of their value each year, and all of it once no more than €{limit} is left.',
-  'tax.separately': 'declared separately',
   'tax.deductibleTotal': 'Deductible total',
   'tax.depr.flatRate': 'Furnished flat, flat rate',
   'tax.depr.flatRateInfo':
@@ -408,7 +405,6 @@ export const en = {
   'pdf.notDeductible': 'Not deductible: {what}',
   'pdf.reason.financing_charge': 'A financing charge the housing company funds is not an expense; it increases the acquisition cost of the shares.',
   'pdf.reason.furniture': 'Covered by the flat-rate deduction for a furnished flat.',
-  'pdf.reason.loan_interest': 'Interest on the loan is not deductible when the rent is below the usual rent.',
   'pdf.reason.other': 'This cost is not deductible.',
   'pdf.part.improvements': 'Basic improvements, this year’s part',
   'pdf.part.furniture': 'Furniture & appliances, this year’s part',
@@ -420,6 +416,7 @@ export const en = {
   'pdf.result.limit': '+ Deductions above the rent (not allowed)',
   'pdf.result.income': 'Taxable rental income',
   'pdf.result.loss': 'Rental loss',
+  'pdf.result.interest': 'Interest on your loan, deducted from capital income',
   'pdf.result.tax': 'Estimated capital income tax on your share',
   'pdf.result.credit': 'Deficit credit, up to',
   'pdf.result.estimate': 'Estimate only: {low}% on capital income up to {limit} EUR and {high}% above, before any other capital income or deductions.',
@@ -656,6 +653,7 @@ export const en = {
   'install.desktop.step2': 'Choose Install, or find it under the browser’s ⋮ menu.',
   'install.desktop.step3': 'Rental Tracker opens in its own window.',
   'install.settings': 'Install the app',
+  'costs.interestMoved': 'Interest belongs to the loan',
   // — investment —
   'inv.debtShare': 'Share of the company’s loan at purchase (€)',
   'inv.row.debtFreePrice': 'Debt-free price',

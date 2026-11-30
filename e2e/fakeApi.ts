@@ -15,7 +15,7 @@
  */
 
 import type { Page, Route } from '@playwright/test';
-import type { AcquisitionCost, ApartmentSettings, ApartmentView, CostEntry, Owner, PendingInvite, RecurringEntry } from '../lib/domain/types';
+import type { AcquisitionCost, ApartmentSettings, ApartmentView, CostEntry, LoanYear, Owner, PendingInvite, RecurringEntry } from '../lib/domain/types';
 import { nextMonth, repeatDay } from '../lib/domain/recurring';
 import { defaultSettings } from '../lib/domain/types';
 
@@ -309,14 +309,14 @@ export class FakeApi {
     }
     if (sub === 'investment' && !subId && method === 'PUT') {
       const details = body as unknown as NonNullable<ApartmentView['myInvestment']>;
-      apt.myInvestment = details.loanAmount || details.marketValue || details.debtShare ? details : null;
+      apt.myInvestment = Object.values(details).some((v) => v !== 0) ? details : null;
       return ok;
     }
     if (sub === 'investment' && subId === 'loan' && leaf && method === 'PUT') {
       const year = Number(leaf);
-      const loan = body as { amortization: number; balance: number };
+      const loan = { interest: null, ...(body as Omit<LoanYear, 'year'>) };
       apt.myLoanYears = apt.myLoanYears.filter((l) => l.year !== year);
-      if (loan.amortization || loan.balance) apt.myLoanYears.push({ year, ...loan });
+      if (loan.interest !== null || loan.amortization !== null || loan.balance !== null) apt.myLoanYears.push({ year, ...loan });
       apt.myLoanYears.sort((a, b) => a.year - b.year);
       return ok;
     }
