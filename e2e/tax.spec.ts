@@ -171,7 +171,7 @@ test.describe('the tax page', () => {
     expect(await zip.file(`ledger-${YEAR}.csv`)!.async('string')).toContain(`"${m(1)}-02","rent","paid","Rent for ${YEAR - 1}-12"`);
   });
 
-  test('shows this year’s part of spread costs, and loan interest as declared separately, in the page and the PDF', async ({ page, api }) => {
+  test('shows this year’s part of spread costs in the page and the PDF, and counts no loan interest logged as a cost before', async ({ page, api }) => {
     const { rents } = ledger();
     api.addApartment(
       { name: 'Flat' },
@@ -188,7 +188,6 @@ test.describe('the tax page', () => {
     await section(page, 'Tax');
 
     const kv = (label: string) => page.locator('.kv').filter({ hasText: label });
-    await expect(kv('Loan interest')).toContainText('declared separately');
     // Paid last year, so this is its second of ten parts.
     await expect(kv('Basic improvements, this year’s part')).toContainText('300,00 €');
     await expect(kv('Furniture & appliances, this year’s part')).toContainText('500,00 €');
@@ -199,15 +198,17 @@ test.describe('the tax page', () => {
     await about.click();
     await expect(page.getByRole('note')).toContainText('equal parts');
     await page.keyboard.press('Escape');
-    // 400 + 300 + 500
-    await expect(kv('Deductible total')).toContainText('1 200,00 €');
+    // 300 + 500: the 400 € of interest is the bank's to report, not a cost.
+    await expect(kv('Deductible total')).toContainText('800,00 €');
     await expect(page.locator('.kv').filter({ hasText: 'Building depreciation' })).toHaveCount(0);
 
     const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF summary only' }).click()]);
     const text = readFileSync(await pdf.path()).toString('latin1');
     expect(text).toContain('what to enter in MyTax');
     expect(text).toContain('4 · Other deductions: Interest on debts');
-    expect(text).toMatch(/Loan interest \\\(your portion\\\)\) Tj[\s\S]*?\(400,00 EUR\) Tj/);
+    expect(text).toContain('Banks report loans and interest.');
+    // Listed with the costs as logged, but on no row of the declaration.
+    expect(text).not.toContain('Loan interest (your portion)');
     expect(text).toContain('Basic improvements deducted over several years');
     expect(text).toContain('Balcony glazing');
     expect(text).toContain('Inventory of furniture and appliances');
@@ -317,7 +318,7 @@ test.describe('the tax page', () => {
     const text = readFileSync(await pdf.path()).toString('latin1');
     expect(text).toContain('figures for tax form 7K / OmaVero');
     expect(text).toContain('Form 7K - Hyresinkomster - fastighet');
-    // 3.3 is the building's 4 000 € and the sofa's 500 €; 3.4 is what the rent leaves before interest.
+    // 3.3 is the building's 4 000 € and the sofa's 500 €; 3.4 is what the rent leaves, the 900 € of old interest not counted.
     expect(text).toMatch(/\(3\.3\) Tj[\s\S]*?\(4 500,00 EUR\) Tj/);
     expect(text).toMatch(/\(3\.4\) Tj[\s\S]*?\(6 800,00 EUR\) Tj/);
     // The building's table: 80 000 left + 20 000 of improvement, 4 %, 96 000 left.
@@ -325,7 +326,8 @@ test.describe('the tax page', () => {
     expect(text).toMatch(/\(4\.6\) Tj[\s\S]*?\(96 000,00 EUR\) Tj/);
     expect(text).toContain('Depreciation of loose property');
     expect(text).toContain('Inventory of furniture and appliances');
-    expect(text).toContain('Declared separately');
+    expect(text).toContain('Interest on your loan');
+    expect(text).not.toContain('900,00 EUR');
   });
 
   test('tells in the PDF how the rows come down for a rent below the usual, and what is let', async ({ page, api }) => {

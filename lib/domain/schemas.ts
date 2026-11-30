@@ -140,10 +140,8 @@ export const investmentSchema = z
     marketValue: money,
     /** The flat's share of the housing company's loan; a page that does not ask for it yet sends none. */
     debtShare: money.default(0),
-    /** How the loan is paid: one amount a month, or interest and repayment a month apart. */
+    /** What is paid to the bank a month, interest and repayment together. */
     monthlyPayment: money.default(0),
-    monthlyInterest: money.default(0),
-    monthlyAmortization: money.default(0),
   })
   .strict();
 
@@ -153,9 +151,9 @@ export const loanYearParam = z.string().regex(/^\d{4}$/, 'Expected a year').tran
 /** One year of the owner's own loan, from the bank's annual statement. Its interest is a cost, logged with the others. */
 export const loanYearSchema = z
   .object({
-    /** Each figure the statement gives; null when it is not given, and none sent by a page that does not ask for it. */
-    interest: money.nullable().default(null),
-    amortization: money.nullable(),
+    /** The year's payments to the bank, when they differ from the monthly payment; null when not given. */
+    payments: money.nullable(),
+    /** What was left at the end of the year; null when not given. */
     balance: money.nullable(),
   })
   .strict();

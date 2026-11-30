@@ -314,9 +314,9 @@ export class FakeApi {
     }
     if (sub === 'investment' && subId === 'loan' && leaf && method === 'PUT') {
       const year = Number(leaf);
-      const loan = { interest: null, ...(body as Omit<LoanYear, 'year'>) };
+      const loan = body as Omit<LoanYear, 'year'>;
       apt.myLoanYears = apt.myLoanYears.filter((l) => l.year !== year);
-      if (loan.interest !== null || loan.amortization !== null || loan.balance !== null) apt.myLoanYears.push({ year, ...loan });
+      if (loan.payments !== null || loan.balance !== null) apt.myLoanYears.push({ year, ...loan });
       apt.myLoanYears.sort((a, b) => a.year - b.year);
       return ok;
     }

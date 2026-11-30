@@ -1,20 +1,19 @@
-import { computeTax, deficitCreditOf, estimateCapitalTax, ownerShare, round2 } from './tax';
-import { loanYear } from './loan';
+import { computeTax, ownerShare, round2 } from './tax';
+import { loanYear, monthsPaid } from './loan';
 import { CATEGORIES, type ApartmentView, type CostCategory, type CostEntry } from './types';
 
 /**
- * The apartment as an investment, for one owner: what it earned them after
- * every cost and the tax, what was left on their account once the loan was paid
- * down, and what it has given since they bought it.
+ * The apartment as an investment, for one owner, before tax: what it earned
+ * them after every cost, what was left on their account once the bank was
+ * paid, and what it has given since they bought it.
  *
- * It is not the tax calculation. Every cost counts in full in the year it was
- * paid — a basic improvement and furniture too, which the tax spreads over
- * years, and a cost the tax refuses — because the money left then. The tax
- * itself is the Tax page's estimate for the year, with the owner's loan
- * interest deducted. The loan is not among the costs: its interest and its
- * repayment are the owner's own, as they entered them (see ./loan), and the
- * app never splits a payment into the two. Every amount is the owner's own
- * part: the apartment's figures by their share, and their own loan and value.
+ * It is not the tax calculation, and no tax is in it. Every cost counts in
+ * full in the year it was paid (a basic improvement and furniture too, which
+ * the tax spreads over years, and a cost the tax refuses) because the money
+ * left then. The owner's own loan is not a cost of the flat: what they pay the
+ * bank, interest and repayment together, comes off the cash flow (see ./loan),
+ * and the app never splits it. Every amount is the owner's own part: the
+ * apartment's figures by their share, and their own loan and value.
  */
 
 export type InvestmentLedger = Pick<
@@ -26,9 +25,9 @@ export type InvestmentLedger = Pick<
 export interface InvestmentFlows {
   /** The rent received. */
   rentIncome: number;
-  /** Every cost paid, except improvements and furniture: the operating costs and the financing costs. */
+  /** Every cost paid, except improvements and furniture: the operating costs and the financing charges. */
   runningCosts: number;
-  /** What running the apartment cost: every cost but its financing, improvements and furniture. */
+  /** What running the apartment cost: every cost but the financing charges, improvements and furniture. */
   operatingCosts: number;
   /** The housing company's financing charges: the flat's part of the company's loan. */
   financingCosts: number;
@@ -36,35 +35,18 @@ export interface InvestmentFlows {
   netOperatingIncome: number;
   /** Basic improvements and furniture, in full in the year paid. */
   investments: number;
-  /** The owner's loan interest, as entered; 0 when only a payment for interest and repayment together is. */
-  loanInterest: number;
+  /** The rent less every cost, before the owner's loan and before tax. */
   profitBeforeTax: number;
-  /** The estimated tax; negative when a deficit gives a credit instead. */
-  tax: number;
-  profitAfterTax: number;
-  /** What else was paid to the bank: the repayment, or the whole payment when it is not split into interest and repayment. */
-  amortization: number;
-  /** What was left on the account: the profit after tax less those payments. */
+  /** What the owner paid their bank, interest and repayment together. */
+  loanPayments: number;
+  /** What was left on the account, before tax: the profit less the loan payments. */
   cashFlow: number;
 }
 
 export interface InvestmentYear extends InvestmentFlows {
   year: number;
-  /**
-   * What the tax is worked out on: the rent less the year's deductions as the
-   * tax takes them, which spreads improvements and furniture over years. It
-   * differs from the profit before tax in a year one is paid, and in the years
-   * after, while its parts are still deducted.
-   */
-  taxableIncome: number;
-  /** The loan left at the end of the year, from the latest statement given; null before the first. */
+  /** The loan left at the end of the year, from the latest balance entered; null before the first. */
   loanBalance: number | null;
-  /** Everything paid to the bank in the year: interest and repayment. */
-  loanPayments: number;
-  /** Whether the year's interest was entered, so the profit and the tax have it. */
-  interestGiven: boolean;
-  /** Whether the year's repayment was entered apart from the interest. */
-  amortizationGiven: boolean;
   /** The months logged as paid out of the months logged, in percent; null with none logged. */
   occupancy: number | null;
   /** The months of the year logged at all: paid, vacant or unpaid. */
@@ -73,7 +55,7 @@ export interface InvestmentYear extends InvestmentFlows {
   maintenanceCharges: number;
 }
 
-/** Ratios in percent, to a tenth; null when a figure they need is missing or nothing. */
+/** Key figures; percentages to a tenth, the coverage to a hundredth; null when a figure they need is missing or nothing. */
 export interface InvestmentRatios {
   /**
    * As Finnish brokers count it: a year's rent against the debt-free price
@@ -88,10 +70,18 @@ export interface InvestmentRatios {
    * is already in the debt-free price. Nor is the owner's own loan.
    */
   netYield: number | null;
-  /** Cash-on-cash: what was left on the account before tax against the owner's own money in it. */
+  /** Cash-on-cash: the year's cash flow against the owner's own money in it. */
   cashOnCash: number | null;
   /** The loan against the estimated value. */
   loanToValue: number | null;
+  /** Debt service coverage: the net operating income against the loan payments, as a multiple. */
+  debtCoverage: number | null;
+  /** The operating costs against the rent. */
+  expenseRatio: number | null;
+  /** The estimated value against the purchase price, as a change. */
+  valueChange: number | null;
+  /** The year's cash flow a month, over the months the owner had the flat in it. */
+  cashFlowMonthly: number | null;
 }
 
 export interface InvestmentSummary {
@@ -118,9 +108,9 @@ export interface InvestmentSummary {
   marketValue: number | null;
   /** The estimate less the purchase price. */
   valueChange: number | null;
-  /** The estimate less what is left of the loan. */
+  /** The estimate less what is owed. */
   equityNow: number | null;
-  /** The profit after tax of every year, and the estimate less what was invested. */
+  /** Before tax: the cash flow of every year, and the equity now less the own money put in. */
   totalReturn: number | null;
   ratios: InvestmentRatios;
 }
@@ -132,11 +122,8 @@ const FLOWS: (keyof InvestmentFlows)[] = [
   'financingCosts',
   'netOperatingIncome',
   'investments',
-  'loanInterest',
   'profitBeforeTax',
-  'tax',
-  'profitAfterTax',
-  'amortization',
+  'loanPayments',
   'cashFlow',
 ];
 
@@ -150,8 +137,8 @@ const letPart = (ledger: InvestmentLedger, c: CostEntry) =>
   CATEGORIES[c.category].shared ? (c.amount * ledger.settings.letSharePct) / 100 : c.amount;
 
 /**
- * A cost logged as loan interest before the interest moved to the loan is no
- * longer a cost: the loan's interest is the owner's own, entered with the loan.
+ * A cost logged as loan interest before the loan moved to the investment page
+ * is no longer a cost: the loan is paid with the owner's loan payments.
  */
 const isCost = (c: CostEntry) => c.category !== 'loan_interest';
 
@@ -203,72 +190,6 @@ export function costsByCategory(ledger: InvestmentLedger, year: number): { categ
     .sort((a, b) => b.amount - a.amount);
 }
 
-/** The owner's loan in a year, as they entered it (see ./loan). */
-function loanOf(ledger: InvestmentLedger, year: number, today: Date) {
-  return loanYear(
-    {
-      purchaseDate: purchasePriceOf(ledger).date,
-      monthlyPayment: ledger.myInvestment?.monthlyPayment ?? 0,
-      monthlyInterest: ledger.myInvestment?.monthlyInterest ?? 0,
-      monthlyAmortization: ledger.myInvestment?.monthlyAmortization ?? 0,
-      statements: ledger.myLoanYears,
-    },
-    year,
-    today,
-  );
-}
-
-/**
- * The owner's loan interest in a year that the tax deducts from their capital
- * income: as entered, and none when the rent is below the usual rent, which
- * makes the interest not deductible.
- */
-export function deductibleLoanInterest(ledger: InvestmentLedger, year: number, today: Date = new Date()): number {
-  return ledger.settings.belowMarketRent ? 0 : (loanOf(ledger, year, today).interest ?? 0);
-}
-
-export function investmentYear(ledger: InvestmentLedger, year: number, today: Date = new Date()): InvestmentYear {
-  const whole = computeTax(ledger, year, today);
-  const tax = ownerShare(whole, ledger.mySharePct);
-  const { runningCosts, operatingCosts, financingCosts, investmentCosts } = costsPaid(ledger, year);
-  const logged = whole.paidMonths + whole.vacantMonths + whole.unpaidMonths;
-
-  const loan = loanOf(ledger, year, today);
-  const loanInterest = loan.interest ?? 0;
-  // Everything else paid to the bank: the repayment, or a payment whose interest was not given apart.
-  const amortization = round2(loan.payments - loanInterest);
-
-  const profitBeforeTax = round2(tax.rentIncome - runningCosts - investmentCosts - loanInterest);
-  // The interest is deducted from capital income, so the tax is on the rental income less it.
-  const taxableIncome = round2(tax.netIncome - deductibleLoanInterest(ledger, year, today));
-  const taxEffect = round2(estimateCapitalTax(taxableIncome, year) - deficitCreditOf(taxableIncome, year));
-  const profitAfterTax = round2(profitBeforeTax - taxEffect);
-
-  return {
-    year,
-    taxableIncome,
-    rentIncome: tax.rentIncome,
-    runningCosts,
-    operatingCosts,
-    financingCosts,
-    netOperatingIncome: round2(tax.rentIncome - operatingCosts),
-    investments: investmentCosts,
-    loanInterest,
-    profitBeforeTax,
-    tax: taxEffect,
-    profitAfterTax,
-    amortization,
-    cashFlow: round2(profitAfterTax - amortization),
-    loanBalance: loan.balance,
-    loanPayments: loan.payments,
-    interestGiven: loan.interest !== null,
-    amortizationGiven: loan.amortization !== null,
-    occupancy: logged ? Math.round((whole.paidMonths / logged) * 100) : null,
-    monthsLogged: logged,
-    maintenanceCharges: maintenanceOf(ledger, year),
-  };
-}
-
 /** The owner's purchase price: what they entered on the sale page, else their part of the apartment's. */
 function purchasePriceOf(ledger: InvestmentLedger): { price: number; date: string } {
   const own = ledger.mySale;
@@ -276,6 +197,40 @@ function purchasePriceOf(ledger: InvestmentLedger): { price: number; date: strin
   return {
     price: round2((ledger.settings.purchasePrice * ledger.mySharePct) / 100),
     date: own?.purchaseDate || ledger.settings.purchaseDate,
+  };
+}
+
+export function investmentYear(ledger: InvestmentLedger, year: number, today: Date = new Date()): InvestmentYear {
+  const whole = computeTax(ledger, year, today);
+  const rentIncome = ownerShare(whole, ledger.mySharePct).rentIncome;
+  const { runningCosts, operatingCosts, financingCosts, investmentCosts } = costsPaid(ledger, year);
+  const logged = whole.paidMonths + whole.vacantMonths + whole.unpaidMonths;
+  const loan = loanYear(
+    {
+      purchaseDate: purchasePriceOf(ledger).date,
+      monthlyPayment: ledger.myInvestment?.monthlyPayment ?? 0,
+      years: ledger.myLoanYears,
+    },
+    year,
+    today,
+  );
+
+  const profitBeforeTax = round2(rentIncome - runningCosts - investmentCosts);
+  return {
+    year,
+    rentIncome,
+    runningCosts,
+    operatingCosts,
+    financingCosts,
+    netOperatingIncome: round2(rentIncome - operatingCosts),
+    investments: investmentCosts,
+    profitBeforeTax,
+    loanPayments: loan.payments,
+    cashFlow: round2(profitBeforeTax - loan.payments),
+    loanBalance: loan.balance,
+    occupancy: logged ? Math.round((whole.paidMonths / logged) * 100) : null,
+    monthsLogged: logged,
+    maintenanceCharges: maintenanceOf(ledger, year),
   };
 }
 
@@ -312,6 +267,8 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
   const marketValue = ledger.myInvestment?.marketValue || null;
   // With no year-end balance given yet, what was borrowed is what is owed.
   const owed = current.loanBalance ?? loanAmount;
+  const equityNow = marketValue === null ? null : round2(marketValue - owed);
+  const months = monthsPaid(date, year, today);
 
   return {
     year: current,
@@ -326,15 +283,19 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
     loanNow: owed,
     marketValue,
     valueChange: marketValue === null ? null : round2(marketValue - price),
-    equityNow: marketValue === null ? null : round2(marketValue - owed),
-    totalReturn: marketValue === null ? null : round2(totals.profitAfterTax + marketValue - invested),
+    equityNow,
+    totalReturn: equityNow === null ? null : round2(totals.cashFlow + equityNow - equityInvested),
     ratios: {
       grossYield: current.monthsLogged ? ratio(yearly(current.rentIncome), debtFreePrice) : null,
       netYield: current.monthsLogged
         ? ratio(yearly(current.rentIncome - current.maintenanceCharges), debtFreePrice + transferTax)
         : null,
-      cashOnCash: ratio(round2(current.cashFlow + current.tax), equityInvested),
+      cashOnCash: ratio(current.cashFlow, equityInvested),
       loanToValue: marketValue === null ? null : ratio(owed, marketValue),
+      debtCoverage: current.loanPayments > 0 ? Math.round((current.netOperatingIncome / current.loanPayments) * 100) / 100 : null,
+      expenseRatio: ratio(current.operatingCosts, current.rentIncome),
+      valueChange: marketValue === null ? null : ratio(marketValue - price, price),
+      cashFlowMonthly: months ? round2(current.cashFlow / months) : null,
     },
   };
 }

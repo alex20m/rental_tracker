@@ -316,13 +316,12 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
         db.query('select 1 from purchase_photos where apartment_id = $1 and user_id = $2', [apartmentId, userId]),
         db.query<InvestmentDetails>(
           `select loan_amount::float8 as "loanAmount", market_value::float8 as "marketValue", debt_share::float8 as "debtShare",
-                  monthly_payment::float8 as "monthlyPayment", monthly_interest::float8 as "monthlyInterest",
-                  monthly_amortization::float8 as "monthlyAmortization"
+                  monthly_payment::float8 as "monthlyPayment"
              from investments where apartment_id = $1 and user_id = $2`,
           [apartmentId, userId],
         ),
         db.query<LoanYear>(
-          `select year, interest::float8 as interest, amortization::float8 as amortization, balance::float8 as balance
+          `select year, payments::float8 as payments, balance::float8 as balance
              from loan_years where apartment_id = $1 and user_id = $2 order by year`,
           [apartmentId, userId],
         ),
@@ -556,23 +555,12 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
         return true;
       }
       await db.query(
-        `insert into investments
-           (apartment_id, user_id, loan_amount, market_value, debt_share, monthly_payment, monthly_interest, monthly_amortization)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)
+        `insert into investments (apartment_id, user_id, loan_amount, market_value, debt_share, monthly_payment)
+         values ($1, $2, $3, $4, $5, $6)
          on conflict (apartment_id, user_id) do update
            set loan_amount = excluded.loan_amount, market_value = excluded.market_value, debt_share = excluded.debt_share,
-               monthly_payment = excluded.monthly_payment, monthly_interest = excluded.monthly_interest,
-               monthly_amortization = excluded.monthly_amortization`,
-        [
-          apartmentId,
-          userId,
-          details.loanAmount,
-          details.marketValue,
-          details.debtShare,
-          details.monthlyPayment,
-          details.monthlyInterest,
-          details.monthlyAmortization,
-        ],
+               monthly_payment = excluded.monthly_payment`,
+        [apartmentId, userId, details.loanAmount, details.marketValue, details.debtShare, details.monthlyPayment],
       );
       return true;
     },
@@ -580,15 +568,14 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
     /** One year of the owner's own loan, replacing what was there; an empty year is removed. */
     async putLoanYear(userId: string, apartmentId: string, year: number, loan: Omit<LoanYear, 'year'>): Promise<boolean> {
       if (!(await owns(userId, apartmentId))) return false;
-      if (loan.interest === null && loan.amortization === null && loan.balance === null) {
+      if (loan.payments === null && loan.balance === null) {
         await db.query('delete from loan_years where apartment_id = $1 and user_id = $2 and year = $3', [apartmentId, userId, year]);
         return true;
       }
       await db.query(
-        `insert into loan_years (apartment_id, user_id, year, interest, amortization, balance) values ($1, $2, $3, $4, $5, $6)
-         on conflict (apartment_id, user_id, year) do update
-           set interest = excluded.interest, amortization = excluded.amortization, balance = excluded.balance`,
-        [apartmentId, userId, year, loan.interest, loan.amortization, loan.balance],
+        `insert into loan_years (apartment_id, user_id, year, payments, balance) values ($1, $2, $3, $4, $5)
+         on conflict (apartment_id, user_id, year) do update set payments = excluded.payments, balance = excluded.balance`,
+        [apartmentId, userId, year, loan.payments, loan.balance],
       );
       return true;
     },

@@ -25,8 +25,6 @@ export interface DeclarationFigures {
   otherParts: OtherPart[];
   /** 3.3 (7K): the year's depreciation of the building and of loose property. 0 on 7H, where it is in 2.5. */
   depreciation: number;
-  /** The owner's loan interest, from their loan: declared as interest on debts (pre-filled by the bank), not on the form. */
-  interest: number;
   /** Rent below the usual: the rows above must come down by this much in total. */
   limitReduction: number;
   /** 3.4 (positive) / 3.5 (negative) on 7K; for 7H, what the rows leave. Before loan interest. */
@@ -75,7 +73,6 @@ export function declarationFigures(form: '7H' | '7K', share: OwnerShare, ledger?
     other: round2(otherParts.reduce((a, p) => a + p.amount, 0)),
     otherParts,
     depreciation: form === '7K' ? round2(kind('building') + kind('furniture') + kind('improvements')) : 0,
-    interest: share.loanInterest ?? 0,
     limitReduction: share.limitAdjustment,
     netBeforeInterest: share.netIncome,
     buildingRows: detail && { cost: scale(detail.cost), ...rows(detail), rate: detail.rate },

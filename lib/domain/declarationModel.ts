@@ -138,8 +138,6 @@ function flatModel(apt: ApartmentView, t: TaxResult, share: OwnerShare, taxpayer
 
     { type: 'h2', text: m('pdf.step.interest') },
   );
-  if (f.interest > 0) add({ type: 'field', label: m('pdf.field.interest'), value: f.interest });
-  else add({ type: 'small', text: m('pdf.interest.none') });
   add(
     { type: 'small', text: m('pdf.interest.note') },
 
@@ -183,16 +181,13 @@ function propertyModel(apt: ApartmentView, t: TaxResult, share: OwnerShare, taxp
       },
     );
   }
-  if (f.interest > 0) {
-    add(
-      { type: 'h2', text: 'Declared separately (not on the rental form)' },
-      { type: 'row', left: 'Interest on your loan (Velan korot), from your loan in the app', right: money(f.interest) },
-      {
-        type: 'small',
-        text: 'Interest on a loan for the rental property is declared with the interest deductions in OmaVero. Your bank reports it, so it is usually pre-filled: check it against this.',
-      },
-    );
-  }
+  add(
+    { type: 'h2', text: 'Interest on your loan' },
+    {
+      type: 'small',
+      text: 'Interest on a loan for the rental property is declared with the interest deductions in OmaVero, not on this form. Your bank reports it, so it is usually pre-filled. The estimate here does not count it.',
+    },
+  );
   add(...records(apt, t, share, tr));
   return out;
 }
@@ -258,10 +253,8 @@ function records(apt: ApartmentView, t: TaxResult, share: OwnerShare, tr: Transl
       mine: share.netIncome,
       bold: true,
     },
+    { type: 'row', left: m('pdf.result.tax'), right: money(share.estimatedTax), bold: true },
   );
-  // The owner's loan interest is deducted from their capital income, so the estimate below is on the result less it.
-  if ((share.loanInterest ?? 0) > 0) add({ type: 'row', left: m('pdf.result.interest'), right: money(-share.loanInterest!) });
-  add({ type: 'row', left: m('pdf.result.tax'), right: money(share.estimatedTax), bold: true });
   if (share.deficitCredit > 0) add({ type: 'row', left: m('pdf.result.credit'), right: money(share.deficitCredit), bold: true });
   const { lowRate, highRate, limit } = rules.capitalIncome;
   add({

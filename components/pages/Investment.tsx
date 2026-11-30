@@ -13,6 +13,9 @@ import { ErrorNote, Heading, Info, Money } from '@/components/ui';
 type Props = { apt: ApartmentView; year: number; onChanged: () => Promise<void> };
 
 const text = (n: number) => (n ? String(n) : '');
+/** A figure that may be left out: empty when it is, and zero kept as zero. */
+const given = (n: number | null) => (n === null ? '' : String(n));
+const entered = (v: string) => (v === '' ? null : Number(v));
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -23,9 +26,9 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * year's money month by month, the income statement, the costs by kind, the
  * cash flow by year and the value against the loan; the full account since
  * the purchase and the form come last. Every explanation is behind an "i".
- * All of it is the viewer's own part; the loan and the value they enter here
- * are theirs alone, and the loan's interest is a cost, logged on the Costs page
- * if they want it counted.
+ * All of it is the viewer's own part and before tax; the loan and the value
+ * they enter here are theirs alone. What they pay the bank comes off the cash
+ * flow, interest and repayment together, and is never split or worked out.
  */
 export default function Investment({ apt, year, onChanged }: Props) {
   const { t, lang } = useI18n();
@@ -39,9 +42,8 @@ export default function Investment({ apt, year, onChanged }: Props) {
   const kindBars = shareOfLargest(kinds.map((k) => k.amount));
   const cashYears = columnChart(s.years.map((r) => r.cashFlow));
   const names = monthsShort(lang);
-  // What the tax is worked out on, against the profit: they part when the tax spreads a cost over years.
-  const deferred = round2(y.taxableIncome - y.profitBeforeTax);
   const ratio = (n: number | null) => (n === null ? '—' : pct(n));
+  const times = (n: number | null) => (n === null ? '—' : `${new Intl.NumberFormat('fi-FI').format(n)} ×`);
 
   /** A key figure: its name with its explanation behind an "i", and its value. */
   const kpi = (label: string, info: string, value: ReactNode) => (
@@ -81,8 +83,8 @@ export default function Investment({ apt, year, onChanged }: Props) {
               {t('inv.kpi.profit')}
               <Info about={t('inv.kpi.profit')}>{t('inv.kpi.profitInfo')}</Info>
             </div>
-            <div className={'big ' + (y.profitAfterTax < 0 ? 'neg' : '')} data-testid="net-profit">
-              <Money value={y.profitAfterTax} />
+            <div className={'big ' + (y.profitBeforeTax < 0 ? 'neg' : '')} data-testid="profit">
+              <Money value={y.profitBeforeTax} />
             </div>
           </div>
         </div>
@@ -169,32 +171,15 @@ export default function Investment({ apt, year, onChanged }: Props) {
           </div>
         )}
         <div className="kv sum">
-          <span>{t('inv.row.beforeTax')}</span>
+          <span>{t('inv.kpi.profit')}</span>
           <span className="num">{eur(y.profitBeforeTax)}</span>
         </div>
         <div className="kv">
           <span>
-            {y.tax < 0 ? t('inv.row.credit') : t('inv.row.tax')}
-            {deferred !== 0 && (
-              <Info about={t('inv.taxWhyAbout')}>
-                {deferred > 0
-                  ? t('inv.taxLater', { taxable: eur(y.taxableIncome), amount: eur(deferred) })
-                  : t('inv.taxEarlier', { taxable: eur(y.taxableIncome), amount: eur(-deferred) })}
-              </Info>
-            )}
+            {t('inv.row.payments')}
+            <Info about={t('inv.row.payments')}>{t('inv.row.paymentsInfo')}</Info>
           </span>
-          <span className="num">{eur(-y.tax)}</span>
-        </div>
-        <div className="kv sum">
-          <span>{t('inv.kpi.profit')}</span>
-          <span className="num">{eur(y.profitAfterTax)}</span>
-        </div>
-        <div className="kv">
-          <span>
-            {t('inv.row.amortization')}
-            <Info about={t('inv.row.amortization')}>{t('inv.row.amortizationInfo')}</Info>
-          </span>
-          <span className="num">{eur(-y.amortization)}</span>
+          <span className="num">{eur(-y.loanPayments)}</span>
         </div>
         <div className="kv sum">
           <span>{t('inv.kpi.cash')}</span>
@@ -206,6 +191,20 @@ export default function Investment({ apt, year, onChanged }: Props) {
             <span className="num">{eur(y.loanBalance)}</span>
           </div>
         )}
+      </section>
+
+      <section className="panel" aria-label={t('inv.more', { year })}>
+        <Heading>{t('inv.more', { year })}</Heading>
+        <div className="kpis in-panel">
+          {kpi(
+            t('inv.kpi.monthlyCash'),
+            t('inv.kpi.monthlyCashInfo'),
+            s.ratios.cashFlowMonthly === null ? '—' : eurWhole(s.ratios.cashFlowMonthly),
+          )}
+          {kpi(t('inv.kpi.dscr'), t('inv.kpi.dscrInfo'), times(s.ratios.debtCoverage))}
+          {kpi(t('inv.kpi.expense'), t('inv.kpi.expenseInfo'), ratio(s.ratios.expenseRatio))}
+          {kpi(t('inv.kpi.growth'), t('inv.kpi.growthInfo'), ratio(s.ratios.valueChange))}
+        </div>
       </section>
 
       <section className="panel" aria-label={t('inv.kinds', { year })}>
@@ -314,11 +313,11 @@ export default function Investment({ apt, year, onChanged }: Props) {
         )}
         <div className="kv">
           <span>{t('inv.row.profitTotal')}</span>
-          <span className="num">{eur(s.totals.profitAfterTax)}</span>
+          <span className="num">{eur(s.totals.profitBeforeTax)}</span>
         </div>
         <div className="kv">
-          <span>{t('inv.row.amortizationTotal')}</span>
-          <span className="num">{eur(s.totals.amortization)}</span>
+          <span>{t('inv.row.paymentsTotal')}</span>
+          <span className="num">{eur(-s.totals.loanPayments)}</span>
         </div>
         <div className="kv">
           <span>{t('inv.row.cashTotal')}</span>
@@ -346,26 +345,37 @@ export default function Investment({ apt, year, onChanged }: Props) {
   );
 }
 
-/** The viewer's own loan and estimated value, and the year's figures from the bank's statement: saved with one button. */
+/**
+ * The viewer's own loan and estimated value, and the chosen year's figures
+ * from the bank's annual statement: saved with one button. A year's figure
+ * left empty is not given, which is not the same as zero.
+ */
 function LoanForm({ apt, year, onChanged }: Props) {
   const { t } = useI18n();
-  const keptDetails = apt.myInvestment ?? { loanAmount: 0, marketValue: 0, debtShare: 0 };
-  const keptYear = apt.myLoanYears.find((l) => l.year === year) ?? { amortization: 0, balance: 0 };
+  const keptDetails = apt.myInvestment ?? { loanAmount: 0, marketValue: 0, debtShare: 0, monthlyPayment: 0 };
+  const keptYear = apt.myLoanYears.find((l) => l.year === year) ?? { payments: null, balance: null };
   const [loanAmount, setLoanAmount] = useState(text(keptDetails.loanAmount));
   const [marketValue, setMarketValue] = useState(text(keptDetails.marketValue));
   const [debtShare, setDebtShare] = useState(text(keptDetails.debtShare));
-  const [amortization, setAmortization] = useState(text(keptYear.amortization));
-  const [balance, setBalance] = useState(text(keptYear.balance));
+  const [monthlyPayment, setMonthlyPayment] = useState(text(keptDetails.monthlyPayment));
+  const [payments, setPayments] = useState(given(keptYear.payments));
+  const [balance, setBalance] = useState(given(keptYear.balance));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const details = { loanAmount: Number(loanAmount), marketValue: Number(marketValue), debtShare: Number(debtShare) };
-  const loan = { amortization: Number(amortization), balance: Number(balance) };
+  const details = {
+    loanAmount: Number(loanAmount),
+    marketValue: Number(marketValue),
+    debtShare: Number(debtShare),
+    monthlyPayment: Number(monthlyPayment),
+  };
+  const loan = { payments: entered(payments), balance: entered(balance) };
   const detailsSaved =
     details.loanAmount === keptDetails.loanAmount &&
     details.marketValue === keptDetails.marketValue &&
-    details.debtShare === keptDetails.debtShare;
-  const yearSaved = loan.amortization === keptYear.amortization && loan.balance === keptYear.balance;
+    details.debtShare === keptDetails.debtShare &&
+    details.monthlyPayment === keptDetails.monthlyPayment;
+  const yearSaved = loan.payments === keptYear.payments && loan.balance === keptYear.balance;
   const anythingKept = apt.myInvestment !== null || apt.myLoanYears.some((l) => l.year === year);
 
   const save = async () => {
@@ -381,16 +391,19 @@ function LoanForm({ apt, year, onChanged }: Props) {
     setBusy(false);
   };
 
-  const field = (id: string, value: string, set: (v: string) => void) => (
-    <input
-      id={id}
-      type="number"
-      inputMode="decimal"
-      min="0"
-      step="0.01"
-      value={value}
-      onChange={(e) => set(e.target.value)}
-    />
+  const field = (id: string, label: string, value: string, set: (v: string) => void) => (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="0.01"
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      />
+    </div>
   );
 
   return (
@@ -402,27 +415,17 @@ function LoanForm({ apt, year, onChanged }: Props) {
         {t('inv.details')}
       </Heading>
       <div className="cols fields">
-        <div>
-          <label htmlFor="inv-loan">{t('inv.loanAmount')}</label>
-          {field('inv-loan', loanAmount, setLoanAmount)}
-        </div>
-        <div>
-          <label htmlFor="inv-debt-share">{t('inv.debtShare')}</label>
-          {field('inv-debt-share', debtShare, setDebtShare)}
-        </div>
+        {field('inv-loan', t('inv.loanAmount'), loanAmount, setLoanAmount)}
+        {field('inv-debt-share', t('inv.debtShare'), debtShare, setDebtShare)}
       </div>
       <div className="cols fields">
-        <div>
-          <label htmlFor="inv-amortization">{t('inv.amortization', { year })}</label>
-          {field('inv-amortization', amortization, setAmortization)}
-        </div>
-        <div>
-          <label htmlFor="inv-balance">{t('inv.balance', { year })}</label>
-          {field('inv-balance', balance, setBalance)}
-        </div>
+        {field('inv-monthly', t('inv.monthlyPayment'), monthlyPayment, setMonthlyPayment)}
+        {field('inv-value', t('inv.marketValue'), marketValue, setMarketValue)}
       </div>
-      <label htmlFor="inv-value">{t('inv.marketValue')}</label>
-      {field('inv-value', marketValue, setMarketValue)}
+      <div className="cols fields">
+        {field('inv-payments', t('inv.payments', { year }), payments, setPayments)}
+        {field('inv-balance', t('inv.balance', { year }), balance, setBalance)}
+      </div>
       <ErrorNote message={error} />
       <div className="form-foot">
         <button className="btn primary small" disabled={busy || (detailsSaved && yearSaved)} onClick={save}>

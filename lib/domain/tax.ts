@@ -61,8 +61,6 @@ export interface TaxResult extends TaxFigures {
 /** One owner's part of a TaxResult. */
 export interface OwnerShare extends TaxFigures {
   sharePct: number;
-  /** The owner's own loan interest, when it has been taken into the estimate (see `withLoanInterest`). */
-  loanInterest?: number;
 }
 
 export interface PortfolioTotals {
@@ -70,8 +68,6 @@ export interface PortfolioTotals {
   deductibleCosts: number;
   depreciation: number;
   netIncome: number;
-  /** The owner's loan interest on the apartments, deducted from capital income before the tax. */
-  loanInterest: number;
   estimatedTax: number;
   deficitCredit: number;
 }
@@ -388,40 +384,18 @@ export function ownerShare(t: TaxFigures, sharePct: number): OwnerShare {
  * apartment offsets a profit on another.
  */
 export function portfolioTotals(
-  shares: (Pick<TaxFigures, 'rentIncome' | 'deductibleCosts' | 'depreciation' | 'netIncome'> & { loanInterest?: number })[],
+  shares: Pick<TaxFigures, 'rentIncome' | 'deductibleCosts' | 'depreciation' | 'netIncome'>[],
   year: number = LATEST_RULES_YEAR,
 ): PortfolioTotals {
   const sum = (pick: (s: (typeof shares)[number]) => number) => round2(shares.reduce((a, s) => a + pick(s), 0));
   const netIncome = sum((s) => s.netIncome);
-  const loanInterest = sum((s) => s.loanInterest ?? 0);
-  // The owner's loan interest is deducted from their capital income: the tax is on the rental income less it.
-  const taxed = round2(netIncome - loanInterest);
   return {
     rentIncome: sum((s) => s.rentIncome),
     deductibleCosts: sum((s) => s.deductibleCosts),
     depreciation: sum((s) => s.depreciation),
     netIncome,
-    loanInterest,
-    estimatedTax: estimateCapitalTax(taxed, year),
-    deficitCredit: deficitCreditOf(taxed, year),
-  };
-}
-
-/**
- * An owner's figures with their own loan interest: the rental income stays as
- * the rental form has it, and the tax is estimated on it less the interest,
- * which is deducted from capital income (and which the bank reports itself).
- */
-export function withLoanInterest<T extends Pick<TaxFigures, 'year' | 'netIncome' | 'estimatedTax' | 'deficitCredit'>>(
-  share: T,
-  loanInterest: number,
-): T & { loanInterest: number } {
-  const taxed = round2(share.netIncome - loanInterest);
-  return {
-    ...share,
-    loanInterest,
-    estimatedTax: estimateCapitalTax(taxed, share.year),
-    deficitCredit: deficitCreditOf(taxed, share.year),
+    estimatedTax: estimateCapitalTax(netIncome, year),
+    deficitCredit: deficitCreditOf(netIncome, year),
   };
 }
 

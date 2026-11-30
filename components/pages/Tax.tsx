@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import type { ApartmentView } from '@/lib/domain/types';
-import { computeTax, deductionsOf, eur, ownerShare, withLoanInterest } from '@/lib/domain/tax';
-import { deductibleLoanInterest } from '@/lib/domain/investment';
+import { computeTax, deductionsOf, eur, ownerShare } from '@/lib/domain/tax';
 import { buildChecklist } from '@/lib/domain/checklist';
 import { buildPackage, buildPdf } from '@/lib/client/declaration';
 import { download } from '@/lib/client/api';
@@ -27,8 +26,7 @@ export default function Tax({ apt, year, taxpayerName, scope, onScope, go }: Pro
   const { t, lang } = i18n;
   const params = { ...ruleParams(year, lang), year };
   const tax = computeTax(apt, year);
-  // The owner's own figures carry their loan interest, which the tax deducts from capital income.
-  const mine = withLoanInterest(ownerShare(tax, apt.mySharePct), deductibleLoanInterest(apt, year));
+  const mine = ownerShare(tax, apt.mySharePct);
   const shared = apt.mySharePct !== 100;
   const f = shared && scope === 'whole' ? tax : mine;
   const [busy, setBusy] = useState(false);

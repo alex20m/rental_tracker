@@ -8,7 +8,6 @@ import {
   furniturePart,
   ownerShare,
   portfolioTotals,
-  withLoanInterest,
   round2,
 } from '@/lib/domain/tax';
 import { defaultSettings, type CostEntry, type Ledger } from '@/lib/domain/types';
@@ -367,38 +366,9 @@ describe('a portfolio of apartments', () => {
       deductibleCosts: 0,
       depreciation: 0,
       netIncome: 0,
-      loanInterest: 0,
       estimatedTax: 0,
       deficitCredit: 0,
     });
-  });
-
-  it("deducts every apartment's loan interest from the summed rental income before the tax", () => {
-    const total = portfolioTotals([
-      { rentIncome: 12000, deductibleCosts: 2000, depreciation: 0, netIncome: 10000, loanInterest: 1500 },
-      { rentIncome: 6000, deductibleCosts: 1000, depreciation: 0, netIncome: 5000, loanInterest: 500 },
-    ]);
-    // The rental income stays what it is; the tax is on 15 000 − 2 000.
-    expect(total.netIncome).toBe(15000);
-    expect(total.loanInterest).toBe(2000);
-    expect(total.estimatedTax).toBe(3900);
-  });
-});
-
-describe("an owner's loan interest", () => {
-  const share = (netIncome: number) => ({ year: 2025, netIncome, estimatedTax: 999, deficitCredit: 999 });
-
-  it('is deducted from the rental income for the tax, as capital income, leaving the rental income as it is', () => {
-    const mine = withLoanInterest(share(10000), 2000);
-    expect(mine).toMatchObject({ netIncome: 10000, loanInterest: 2000, estimatedTax: 2400, deficitCredit: 0 });
-  });
-
-  it('turns a small rental income into a deficit that gives a credit', () => {
-    expect(withLoanInterest(share(1000), 3000)).toMatchObject({ estimatedTax: 0, deficitCredit: 600 });
-  });
-
-  it('leaves the estimate as the rental income alone gives it without interest', () => {
-    expect(withLoanInterest(share(10000), 0)).toMatchObject({ loanInterest: 0, estimatedTax: 3000, deficitCredit: 0 });
   });
 });
 

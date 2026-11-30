@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsv, buildPdf, declarationShare, pdfSafe } from '@/lib/client/declaration';
+import { buildCsv, buildPdf, pdfSafe } from '@/lib/client/declaration';
 import { computeTax, ownerShare } from '@/lib/domain/tax';
 import { defaultSettings, type ApartmentView } from '@/lib/domain/types';
 import { en } from '@/lib/i18n/en';
@@ -67,7 +67,7 @@ describe("the declaration's PDF", () => {
   const textOf = async (blob: Blob) => Buffer.from(await blob.arrayBuffer()).toString('latin1');
   const pdfFor = (a: ApartmentView, pct: number, lang: Lang = 'en') => {
     const tax = computeTax(a, year, today);
-    return textOf(buildPdf(a, tax, declarationShare({ ...a, mySharePct: pct }, tax, today), 'Alice Aalto', translator(lang)));
+    return textOf(buildPdf(a, tax, ownerShare(tax, pct), 'Alice Aalto', translator(lang)));
   };
 
   it('states the ownership share and files the owner’s part, not the whole', async () => {
@@ -106,12 +106,13 @@ describe("the declaration's PDF", () => {
     expect(pdf).toContain('(680,00 EUR) Tj');
   });
 
-  it('puts the loan’s interest under Interest on debts, spread costs as this year’s part in Other expenses, and a funded financing charge as not deductible', async () => {
+  it('leaves the loan’s interest to the bank, puts spread costs as this year’s part in Other expenses, and a funded financing charge as not deductible', async () => {
     const flat: ApartmentView = {
       ...apt,
       settings: { ...apt.settings, propertyType: 'share' },
-      // The interest is the owner's own, from their loan: 400 € on the bank's statement.
-      myLoanYears: [{ year: 2025, interest: 400, amortization: null, balance: null }],
+      // 650 € a month to the bank, interest and repayment together: none of it is a rental cost or in the estimate.
+      myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, monthlyPayment: 650 },
+      myLoanYears: [{ year: 2025, payments: 7800, balance: null }],
       costs: [
         { id: 'p', date: '2025-04-01', category: 'improvement', description: '', amount: 3000, hasReceipt: true },
         { id: 'f', date: '2025-05-01', category: 'furniture', description: '', amount: 2000, hasReceipt: true },
@@ -121,19 +122,18 @@ describe("the declaration's PDF", () => {
     };
     const pdf = await pdfFor(flat, 100);
 
-    // Only the maintenance charge is in its field; interest is entered under Interest on debts.
+    // Only the maintenance charge is in its field; the interest is the bank's to report, under Interest on debts.
     expect(pdf).toMatch(/Monthly maintenance charges and water charges \\\(your portion\\\)\) Tj[\s\S]*?\(200,00 EUR\) Tj/);
-    expect(pdf).toMatch(/\(4 · Other deductions: Interest on debts\) Tj[\s\S]*?Loan interest \\\(your portion\\\)\) Tj[\s\S]*?\(400,00 EUR\) Tj/);
+    expect(pdf).toMatch(/\(4 · Other deductions: Interest on debts\) Tj[\s\S]*?Banks report loans and interest/);
+    expect(pdf).not.toContain('7 800');
     // "Other expenses" is the improvement's tenth and the sofa's quarter, with the parts under it.
     expect(pdf).toMatch(/\(Other expenses\) Tj[\s\S]*?\(800,00 EUR\) Tj/);
     expect(pdf).toMatch(/of which Basic improvements, this year.s part\) Tj[\s\S]*?\(300,00 EUR\) Tj/);
     expect(pdf).toMatch(/of which Furniture & appliances, this year.s part\) Tj[\s\S]*?\(500,00 EUR\) Tj/);
     expect(pdf).toContain('(Not deductible: Financing charge) Tj');
-    // The rental result is before the interest: 800 − 200 − 300 − 500 = −200.
+    // 800 − 200 − 300 − 500 = −200, and the estimate is on that alone: 30 % of it credited.
     expect(pdf).toContain('(-200,00 EUR) Tj');
-    // The estimate takes the interest off it too: −600, a deficit, of which 30 % is credited.
-    expect(pdf).toMatch(/\(Interest on your loan, deducted from capital income\) Tj[\s\S]*?\(-400,00 EUR\) Tj/);
-    expect(pdf).toMatch(/\(180,00 EUR\) Tj/);
+    expect(pdf).toMatch(/\(60,00 EUR\) Tj/);
   });
 
   it('shows a single column for a sole owner', async () => {

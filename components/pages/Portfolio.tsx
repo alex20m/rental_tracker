@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { computeTax, deductionsOf, eur, ownerShare, pct, portfolioTotals, withLoanInterest } from '@/lib/domain/tax';
-import { deductibleLoanInterest } from '@/lib/domain/investment';
+import { computeTax, deductionsOf, eur, ownerShare, pct, portfolioTotals } from '@/lib/domain/tax';
 import type { ApartmentView, PortfolioItem } from '@/lib/domain/types';
 import type { Account } from '@/components/RentalApp';
 import { VerifyNotice } from '@/components/Notices';
@@ -28,7 +27,7 @@ export default function Portfolio({ items, details, year, account, onOpen, onCre
   const [adding, setAdding] = useState(false);
   const shares = items.flatMap((i) => {
     const d = details[i.id];
-    return d ? [{ item: i, share: withLoanInterest(ownerShare(computeTax(d, year), d.mySharePct), deductibleLoanInterest(d, year)) }] : [];
+    return d ? [{ item: i, share: ownerShare(computeTax(d, year), d.mySharePct) }] : [];
   });
   const total = portfolioTotals(shares.map((s) => s.share), year);
 

@@ -160,8 +160,7 @@ export interface Ledger {
  */
 export interface LoanYear {
   year: number;
-  interest: number | null; // EUR of interest in the year; null = not given
-  amortization: number | null; // EUR paid off the loan during the year; null = not given
+  payments: number | null; // EUR paid to the bank in the year, interest and repayment together; null = the monthly payment
   balance: number | null; // EUR left on the loan at the end of the year; null = not given
 }
 
@@ -171,12 +170,8 @@ export interface InvestmentDetails {
   marketValue: number; // EUR the owner's part is worth now, as they estimate it; 0 = not given
   /** EUR of the housing company's loan on the owner's part at the purchase (yhtiölainaosuus); with the price, the debt-free price. */
   debtShare: number;
-  /** EUR a month to the bank, interest and repayment together, when they are not given apart; 0 = not given. */
+  /** EUR a month to the bank, interest and repayment together; 0 = not given. */
   monthlyPayment: number;
-  /** EUR of interest a month, when known apart; 0 = not given. */
-  monthlyInterest: number;
-  /** EUR of repayment a month, when known apart; 0 = not given. */
-  monthlyAmortization: number;
 }
 
 /** A ledger with what the sale of the apartment is worked out from. */

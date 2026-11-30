@@ -230,15 +230,16 @@ column does not also have. Beside a column of cards, the bare summary starts
 - **Investment page:** laid out like a rental investment dashboard, for a
   landlord rather than an analyst. The opening (bare, like any page's) has the
   two answers side by side (`.duo`, stacked on a phone), cash flow and profit
-  after tax, and under a hairline the key figures two across (`.kpis`) in
+  before tax (the page has no tax in it), and under a hairline the key figures two across (`.kpis`) in
   pairs that share a row: rental income and costs, gross and net yield, net
   operating income and occupancy. From 960px it sits in two columns like Home
   and Tax, the opening at the top of the left one rather than a band across
   both: a full-width opening over two columns of cards read as one column
   turning into two. Each figure's explanation is
   behind its "i". Then the cards: income and costs month by month, the income
-  statement, costs by kind, cash flow by year, value and loan, and the full
-  account since the purchase; the form last.
+  statement, more key figures (four `.kpis` in the card), costs by kind, cash
+  flow by year, value and loan, and the full account since the purchase; the
+  form last.
 - **Investment charts:** income and costs (`.mc`): a pair of bars per month,
   rent `--bar-rent` and costs `--bar-cost`, on one scale; each month is a
   button, and pointing at or focusing one says it in words under the chart
@@ -315,6 +316,9 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-11:** The investment page counts before tax: the opening is cash
+  flow and profit before tax, the statement ends in the loan payments and the
+  cash flow, and a card of four more key figures follows it.
 - **2026-11:** Fields side by side line up even when a label beside them wraps
   (`.cols.fields`); the investment page's loan fields and the sale page's
   purchase and sale fields stood out of line on a narrow phone.
