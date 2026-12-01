@@ -746,7 +746,7 @@ export const en = {
   'inv.computed.payments': 'Loan payments {year}',
   'inv.monthlyPayment': 'Monthly payment, interest and repayment together (€)',
   'inv.row.payments': 'Loan payments',
-  'inv.row.paymentsInfo': 'Everything you paid the bank in the year: the monthly payment times the months, or the interest and repayment you filled in month by month.',
+  'inv.row.paymentsInfo': 'Everything you paid the bank in the year: the monthly payment times the months, the month of the purchase counting only for its days from the day you bought, or the interest and repayment you filled in month by month.',
   'nav.investment': 'Investment',
 } as const;
 
