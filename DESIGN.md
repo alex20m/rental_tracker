@@ -252,7 +252,19 @@ column does not also have. Beside a column of cards, the bare summary starts
   the cards: income and costs month by month, the income statement, costs by
   kind, cash flow by year, value and return (the value against the loan, four
   key figures, and under a hairline, `.since`, the return since the purchase
-  as rows that add up), and the form last.
+  as rows that add up), and the form last. Until the owner has saved anything
+  in the form, it comes first instead, right under the list of what is
+  missing: every figure on the page waits for it.
+- **What is missing** (investment page): what the figures need and the owner
+  has not filled in is hard to miss, and stays on that page alone (nothing on
+  Home, in the menu or in a checklist). A `.notice.gaps` at the top, across
+  both columns, names each thing missing as a `.link` that takes focus to
+  where it is filled in; it follows the form as it is typed. A figure counted
+  without something says so in a `.chip.warn` under its value (`.mark`, e.g.
+  "Without loan payments"), from what is saved. In the form, a field or a
+  question still to fill in carries a `.chip.warn` "Missing" beside its label,
+  which also describes the field to a screen reader. Changes not saved ask
+  before the page, the year or the tab is left.
 - **Filled in or worked out:** on a form that works figures out, what the
   person fills in is a field and what the app works out from it sits apart,
   under the fields, in a `.computed` box: `--tray` ground, a small uppercase
@@ -262,7 +274,9 @@ column does not also have. Beside a column of cards, the bare summary starts
   something filled in (the loan's balance), a `.note` under its value says
   from what. The loan form groups its payments under a `.group-head` (a
   hairline and a heading inside the card) with a segmented choice of the two
-  ways to fill them in; month by month is a `.loan-months` grid of the month
+  ways to fill them in. A yes-or-no question is a segmented control with
+  nothing chosen until the person answers, its question as a label above it;
+  a no hides what a yes would ask for; month by month is a `.loan-months` grid of the month
   and two fields, interest and repayment.
 - **Investment charts:** income and costs (`.mc`): a pair of bars per month,
   rent `--bar-rent` and costs `--bar-cost`, on one scale; it works as the
@@ -351,6 +365,14 @@ the rest follow the light mapping.
    skill).
 
 ## Changelog
+
+- **2026-12:** What the investment page is missing is hard to miss: two
+  yes-or-no questions (a loan, a share of the company's loan) that nobody
+  answers for the owner, the form first until anything is saved, a list of
+  what is missing at the top, amber "Missing" chips in the form and amber
+  chips under each figure counted without something. A segmented control may
+  now have nothing chosen. The cash-flow column of `.duo` has a third row for
+  its chip.
 
 - **2026-12:** The investment page's monthly chart works as Home's: a tap
   picks a month and the legend spells out its rent and costs, a second tap
