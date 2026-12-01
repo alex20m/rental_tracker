@@ -91,6 +91,44 @@ test.describe('the apartment as your investment', () => {
     await expect(profit).toContainText('the bank reports its interest to the Tax Administration');
   });
 
+  test('puts cash flow and profit side by side even on a narrow phone, each figure whole on one line', async ({ page, api }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    // Five-figure amounts both ways: 20 000 € of rent less the 200 € repair, then 12 × 3 000 € to the bank.
+    api.addApartment(
+      { name: 'Flat' },
+      {
+        ...bought,
+        myInvestment: { ...bought.myInvestment, monthlyPayment: 3000 },
+        rents: [{ month: '2025-01', status: 'paid' as const, amount: 20000, receivedDate: '2025-01-02', note: '' }],
+      },
+    );
+    await openInvestment(page);
+    await expect(page.getByTestId('cash-flow')).toHaveText('−16 200,00 €');
+    await expect(page.getByTestId('profit')).toHaveText('19 800,00 €');
+
+    const figure = (testId: string) =>
+      page.getByTestId(testId).evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        // Where the figure's own text starts and ends, which can run past its box.
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const text = range.getBoundingClientRect();
+        return { top: r.top, left: r.left, right: r.right, textRight: text.right, lines: range.getClientRects().length, height: r.height, size: parseFloat(getComputedStyle(e).fontSize) };
+      });
+    const cash = await figure('cash-flow');
+    const profit = await figure('profit');
+    // On one row, cash flow first, the two figures level with each other.
+    expect(profit.top).toBe(cash.top);
+    expect(profit.left).toBeGreaterThan(cash.right);
+    for (const f of [cash, profit]) {
+      // Whole on one line (line height 1), and not running out of its column.
+      expect(f.height).toBeLessThan(f.size * 1.5);
+      expect(f.textRight).toBeLessThanOrEqual(f.right + 0.5);
+    }
+    // Nothing pushes the page sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  });
+
   /** Where each of the page's sections sits: the opening and every card. */
   const boxes = (page: Page) =>
     page.locator('main > section').evaluateAll((els) =>
@@ -132,6 +170,35 @@ test.describe('the apartment as your investment', () => {
       // A label that takes two lines at this width still leaves its field level with the one beside it.
       expect(await top('Andel av bolagslån vid köpet (€)')).toBe(await top('Lån vid köpet (€)'));
       expect(await top('Lånesaldo 31.12.2025 (€)')).toBe(await top('Uppskattat värde nu (€)'));
+    });
+  });
+
+  test.describe('in Finnish on a narrow phone', () => {
+    test.use({ locale: 'fi-FI', viewport: { width: 360, height: 800 } });
+
+    test('keeps cash flow and profit level beside each other, though the profit label wraps', async ({ page, api }) => {
+      api.addApartment({ name: 'Flat' }, bought);
+      await page.clock.setFixedTime(new Date(`${YEAR}-12-15T12:00:00`));
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Valikko', exact: true }).click();
+      await page.getByRole('navigation', { name: 'Osiot', exact: true }).getByRole('button', { name: 'Sijoitus', exact: true }).click();
+
+      const box = (testId: string) => page.getByTestId(testId).evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+      // How tall a label's own words are, not its box, which the row stretches to the taller of the two.
+      const wordsHeight = (text: string) =>
+        hero(page)
+          .locator('.label', { hasText: text })
+          .evaluate((e) => {
+            const range = document.createRange();
+            range.selectNodeContents(e.firstChild!);
+            return range.getBoundingClientRect().height;
+          });
+      // "Voitto ennen veroja" takes two lines in half the width; "Kassavirta" takes one.
+      expect(await wordsHeight('Voitto ennen veroja')).toBeGreaterThan(1.5 * (await wordsHeight('Kassavirta')));
+      const cash = await box('cash-flow');
+      const profit = await box('profit');
+      expect(profit.left).toBeGreaterThan(cash.right);
+      expect(profit.top).toBe(cash.top);
     });
   });
 
