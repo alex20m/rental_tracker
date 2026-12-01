@@ -367,9 +367,12 @@ a.btn.primary { color: var(--brand-ink); }
 .legend { flex-wrap: wrap; row-gap: var(--space-2xs); }
 .legend i.net { background: var(--bar-net); }
 .legend i.quiet { background: var(--bar-quiet); }
-/* The investment's opening: cash flow and profit side by side (stacked on a phone), then the key figures in a grid. */
-.duo { display: grid; gap: var(--space-md); }
-.duo .big { font-size: var(--text-3xl); }
+/* The investment's opening: cash flow and profit side by side at every width, then the key figures in a grid.
+   Each half spans the duo's two rows (subgrid), so the figures stay level when one label wraps onto two lines.
+   On a phone the figures are a size down, so a five-figure amount still fits its half on one line. */
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-md); }
+.duo > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; }
+.duo .big { font-size: var(--text-2xl); }
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md) var(--space-sm); margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--line); }
 .kpis.in-panel { margin-top: var(--space-md); }
 .kpi .l { display: flex; align-items: center; gap: var(--space-3xs); min-height: 24px; font-size: var(--text-sm); color: var(--muted); }
@@ -533,7 +536,6 @@ a.btn.primary { color: var(--brand-ink); }
 
 /* Tablets and small laptops: a roomier column and centred dialogs. */
 @media (min-width: 640px) {
-  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .duo .big { font-size: calc(var(--text-3xl) * 1.2); }
   .app { max-width: 720px; padding-left: var(--space-lg); padding-right: var(--space-lg); }
   .topbar { margin: 0 calc(-1 * var(--space-lg)); padding-left: var(--space-lg); padding-right: var(--space-lg); }
