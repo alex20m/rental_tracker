@@ -192,7 +192,9 @@ describe('registering a cost or rent that repeats', () => {
 
   it('adds recurring rent from a paid month', async () => {
     const id = await createApartment(alice);
-    const paid = { status: 'paid', amount: 800, receivedDate: `${lastMonth}-03`, note: '', repeatMonthly: true };
+    // Received on the 1st, so it repeats on the 1st and this month's is due whatever today's date: received on a later
+    // day, it is rightly not booked yet on the days before it, and the test would fail on those days of every month.
+    const paid = { status: 'paid', amount: 800, receivedDate: `${lastMonth}-01`, note: '', repeatMonthly: true };
 
     expect((await rents.PUT(req('PUT', paid), ctx({ id, month: lastMonth }))).status).toBe(200);
 

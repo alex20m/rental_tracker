@@ -199,7 +199,13 @@ column does not also have. Beside a column of cards, the bare summary starts
   labels do: a label that wraps to two lines on a phone leaves its field level
   with the one beside it.
   Selects draw `--chevron` 16px in from the right. Labels sit above, 14px,
-  weight 500.
+  weight 500. A date or month value starts on the left and sits on the
+  field's middle, like typed text, not where iOS puts it.
+- **Year picker** (`.year`): a quiet pill in the top bar showing the year,
+  with the select chevron. A tap drops its own list (`.year-list`) below it,
+  right-aligned: a card-coloured tray with a hairline ring and the sheet shadow, one 44px pill per
+  year, the chosen one on `--tray` in weight 700. Not a native `<select>`: an
+  iPhone's native list ignores a tap that lands while it is still closing.
 - **Segmented control** (`.seg`): a pill tray; the chosen segment is raised.
 - **Share switch** (co-owned apartments, Home and Tax): a segmented control,
   "Your share (n %)" or "Whole apartment". On a phone it sits above the
@@ -269,6 +275,15 @@ column does not also have. Beside a column of cards, the bare summary starts
 - **Menu:** a drawer on phones (hidden only once scripts run), a sidebar from
   960px; the current item is raised.
 - **Chips:** tiny pills; `.warn` is amber.
+- **Loading screen:** while the account and apartments load, the outline of
+  the page about to appear (top bar, the opening figure, two cards, and the
+  sidebar on a desktop) in grey shapes: `--tray` on the paper, `--line` on a
+  card, where the tray's grey all but vanishes in dark mode. It is rendered on
+  the server, so it is on screen before any script runs, and fades in only
+  after 150ms, so a fast load never flashes it. To a screen reader it is one
+  status, "Loading", with the shapes hidden. If the load fails, the error and
+  a Try again button take its place. A lone spinner is only for a short wait
+  inside a dialog (deleting the account).
 - **Checklist:** a page head like Settings (the progress chip at its right,
   the "shared" line under it), as the page's summary, then one card: the rows
   (a round tick, the text, a × to remove it) and under them the box to add an
@@ -278,8 +293,9 @@ column does not also have. Beside a column of cards, the bare summary starts
 
 ## Motion
 
-`--ease-out` (an exponential ease-out) for everything; `--ease-in` and
-`--ease-in-out` exist but are unused. Durations: `--dur-micro` 120ms (press,
+`--ease-out` (an exponential ease-out) for everything but the loading
+screen's shapes, which breathe in opacity on `--ease-in-out` (1.6s, down to
+0.45 and back); `--ease-in` exists but is unused. Durations: `--dur-micro` 120ms (press,
 popovers), `--dur-short` 220ms (hover, the menu), `--dur-long` 420ms
 (entrances, dialogs). Page sections and month tiles fade in, staggered a few
 tens of milliseconds; chart bars scale up from the baseline; dialogs rise 16px
@@ -362,6 +378,16 @@ the rest follow the light mapping.
   two-figure opening for the profit and what was left on the account. Two grey chart
   tokens, `--bar-net` for a result
   and `--bar-quiet` for the loan, since neither is a status colour.
+- **2026-11:** The year picker opens its own list instead of the native one,
+  which on an iPhone would not open again on a tap straight after closing.
+- **2026-11:** A date field on an iPhone shows its date on the left and on the
+  field's middle line, like the amount beside it. It had sat centred and
+  pressed to the top, because the rule that kept it inside its column also
+  switched off Safari's own vertical centring.
+- **2026-11:** A loading screen instead of a lone spinner: the outline of the
+  page about to appear, breathing slowly, drawn before any script runs and
+  faded in only when a load is slow. A failed first load now offers Try again
+  instead of leaving an error on an empty page.
 - **2026-11:** Sheets hold the page behind them still, which they had
   only claimed to: the scroll lock sat on `<body>`, where it does nothing once
   the root clips overflow. A long value in a key-value row (a cost's

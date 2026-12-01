@@ -119,6 +119,10 @@ svg.i { width: 20px; height: 20px; flex: none; }
 .brand, .aptname { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; letter-spacing: var(--tracking-display); }
 .aptname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .year { appearance: none; -webkit-appearance: none; width: auto; min-height: 44px; padding: 0 var(--space-lg) 0 var(--space-sm); background-color: transparent; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--text); font-family: var(--font-outlier); font-size: var(--text-md); font-weight: 500; font-variant-numeric: tabular-nums; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+.year-pick { position: relative; }
+.year-list { position: absolute; top: calc(100% + var(--space-2xs)); right: 0; z-index: var(--z-dropdown); display: flex; flex-direction: column; gap: var(--space-3xs); min-width: 100%; padding: var(--space-2xs); background: var(--card); border-radius: var(--radius-input); box-shadow: 0 0 0 1px var(--line), var(--shadow-sheet); animation: pop var(--dur-micro) var(--ease-out); }
+.year-list button { min-height: 44px; padding: 0 var(--space-md); background: transparent; border: 0; border-radius: var(--radius-pill); color: var(--text); font-family: var(--font-outlier); font-size: var(--text-md); font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; }
+.year-list button[aria-selected="true"] { background: var(--tray); font-weight: 700; }
 .iconbtn { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; background: none; border: 0; padding: 0; color: var(--text-2); border-radius: var(--radius-pill); }
 .avatar { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--radius-pill); background: var(--brand-soft); color: var(--good); font-weight: 600; font-size: var(--text-sm); }
 
@@ -232,7 +236,11 @@ label { display: flex; align-items: center; min-height: 24px; font-size: var(--t
 /* Fields side by side: a label that wraps to two lines must not push its field below the one beside it. */
 .cols.fields > * { display: flex; flex-direction: column; }
 .cols.fields > * > input { margin-top: auto; }
-input[type="date"], input[type="month"] { display: block; appearance: none; -webkit-appearance: none; max-width: 100%; } /* iOS gives date and month inputs an intrinsic width that ignores the column */
+/* iOS gives date and month inputs an intrinsic width that ignores the column, centres the value
+   horizontally, and centres it vertically only through its own inline-flex: a block-level flex
+   keeps the column's width and the vertical centring, and the value starts on the left like any field. */
+input[type="date"], input[type="month"] { display: flex; align-items: center; appearance: none; -webkit-appearance: none; max-width: 100%; text-align: left; }
+input::-webkit-date-and-time-value { flex: 1; min-width: 0; margin: 0; text-align: left; }
 .amount-input { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; letter-spacing: var(--tracking-display); text-align: left; font-variant-numeric: tabular-nums; }
 .pct-input { width: 92px; text-align: right; flex: none; }
 
@@ -422,6 +430,24 @@ a.btn.primary { color: var(--brand-ink); }
 .busy-card .s { font-size: var(--text-sm); color: var(--text-2); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ── Loading ── the outline of the page about to appear, in the tray's grey, breathing slowly. It fades in only once a load is slow enough to notice, so a fast one shows the paper and then the page. ── */
+.loading { animation: enter var(--dur-long) var(--ease-out) 150ms both; }
+.bone { display: block; height: var(--space-sm); border-radius: var(--radius-pill); background: var(--tray); animation: breathe 1.6s var(--ease-in-out) infinite; }
+.loading .panel { gap: var(--space-md); }
+.panel .bone { background: var(--line); } /* the tray's grey all but vanishes on a dark card */
+.loading .hero { gap: var(--space-sm); }
+.bone.h { height: var(--space-md); margin-bottom: var(--space-2xs); }
+.bone-row { display: flex; justify-content: space-between; gap: var(--space-md); }
+.menu-bone { width: var(--space-lg); height: var(--space-lg); margin-inline: var(--space-xs); flex: none; }
+.title-bone { height: var(--space-md); }
+.year-bone { width: var(--space-2xl); height: var(--space-xl); flex: none; }
+.big-bone { height: var(--space-2xl); border-radius: var(--radius-input); }
+.stat-bone { height: var(--space-lg); border-radius: var(--radius-input); }
+.nav-bone { height: var(--space-md); margin: var(--space-sm) var(--space-md); }
+.brand-bone { height: var(--space-lg); margin-top: var(--space-lg); }
+.load-failed { padding-top: 20dvh; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+
 /* ── Settings ── */
 .pagehead { display: flex; align-items: center; gap: var(--space-2xs); }
 .pagehead:has(.iconbtn) { margin-left: calc(-1 * var(--space-xs)); }
@@ -471,6 +497,7 @@ a.btn.primary { color: var(--brand-ink); }
   .iconbtn:hover:not(:disabled) { background: var(--tint); color: var(--text); }
   .checklist label:hover input:not(:checked) + .tick { border-color: var(--text-2); }
   .year:hover { background-color: var(--tint); }
+  .year-list button:not([aria-selected="true"]):hover { background: var(--tint); }
   .month:not(.future):hover { border-color: var(--brand-deep); transform: translateY(-2px); box-shadow: var(--shadow-lift); }
   .choice:hover { border-color: var(--brand-deep); }
   .info:hover { color: var(--text); }
@@ -521,7 +548,7 @@ a.btn.primary { color: var(--brand-ink); }
 
   /* The drawer becomes a permanent sidebar, and ☰ and the scrim are no longer needed. */
   .nav, .js .nav { width: 232px; padding: 0 var(--space-sm); transform: none; visibility: visible; box-shadow: none; transition: none; }
-  .menu-toggle, .scrim { display: none; }
+  .menu-toggle, .scrim, .menu-bone { display: none; }
   .shell > .topbar { gap: var(--space-sm); }
   .topbar .brand { visibility: hidden; } /* the sidebar already names the app */
   .shell > .topbar .aptname { font-size: var(--text-2xl); }
