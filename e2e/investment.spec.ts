@@ -291,7 +291,7 @@ test.describe('the apartment as your investment', () => {
       'Loan left 31.12.2025, filled in74 000,00 €',
     ]);
     const info = await openInfo(page, statement.getByRole('button', { name: 'About Loan payments' }));
-    await expect(info).toContainText('the monthly payment times the months, or the interest and repayment you filled in month by month');
+    await expect(info).toContainText('the monthly payment times the months, the month of the purchase counting only for its days from the day you bought, or the interest and repayment you filled in month by month');
   });
 
   test('lists the costs by kind, the largest first, each a bar against the largest', async ({ page, api }) => {

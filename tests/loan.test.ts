@@ -23,9 +23,29 @@ describe('a year of the owner’s loan paid the same every month', () => {
     });
   });
 
-  it('counts from the month of the purchase in the year of the purchase', () => {
-    // Bought on 15 September: September to December, four months.
-    expect(loanYear(loan({ purchaseDate: '2025-09-15', monthlyPayment: 650 }), 2025, today)).toMatchObject({ payments: 2600, months: 4 });
+  it('counts only the days owned of the purchase month, from the day of the purchase, and every month after it', () => {
+    // Bought on 15 September: 16 of September's 30 days (650 × 16 / 30 = 346.67), then October to December (1950).
+    expect(loanYear(loan({ purchaseDate: '2025-09-15', monthlyPayment: 650 }), 2025, today)).toMatchObject({ payments: 2296.67, months: 4 });
+  });
+
+  it('counts the whole purchase month when bought on its first day', () => {
+    expect(loanYear(loan({ purchaseDate: '2025-09-01', monthlyPayment: 650 }), 2025, today).payments).toBe(2600);
+  });
+
+  it('counts a single day of the purchase month when bought on its last day, by that month’s own length', () => {
+    // 31 March: 1 of 31 days (620 / 31 = 20), then April to December (9 × 620 = 5580).
+    expect(loanYear(loan({ purchaseDate: '2025-03-31', monthlyPayment: 620 }), 2025, today).payments).toBe(5600);
+    // 29 February in a leap year: 1 of 29 days (580 / 29 = 20), then March to December (10 × 580 = 5800).
+    expect(loanYear(loan({ purchaseDate: '2024-02-29', monthlyPayment: 580 }), 2024, today).payments).toBe(5820);
+  });
+
+  it('counts the year after the purchase whole, from January', () => {
+    expect(loanYear(loan({ purchaseDate: '2024-09-15', monthlyPayment: 650 }), 2025, today).payments).toBe(7800);
+  });
+
+  it('splits the purchase month in the current year too, and counts on to this month', () => {
+    // Bought on 11 November 2026, today 24 November: 20 of November's 30 days (600 × 20 / 30 = 400).
+    expect(loanYear(loan({ purchaseDate: '2026-11-11', monthlyPayment: 600 }), 2026, today)).toMatchObject({ payments: 400, months: 1 });
   });
 
   it('has no payments before the purchase', () => {
