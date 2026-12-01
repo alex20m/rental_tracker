@@ -138,8 +138,6 @@ function flatModel(apt: ApartmentView, t: TaxResult, share: OwnerShare, taxpayer
 
     { type: 'h2', text: m('pdf.step.interest') },
   );
-  if (f.interest > 0) add({ type: 'field', label: m('pdf.field.interest'), value: f.interest });
-  else add({ type: 'small', text: m('pdf.interest.none') });
   add(
     { type: 'small', text: m('pdf.interest.note') },
 
@@ -183,14 +181,13 @@ function propertyModel(apt: ApartmentView, t: TaxResult, share: OwnerShare, taxp
       },
     );
   }
-  const interest = t.lines.filter((l) => l.deductible && CATEGORIES[l.category].treatment === 'interest');
-  if (interest.length) {
-    add({ type: 'h2', text: 'Declared separately (not on the rental form)', columns: columnsOf(share, tr) });
-    for (const l of interest) {
-      add({ type: 'amount', left: `${l.label} (${l.fi})`, total: l.amount, mine: share.lines.find((x) => x.category === l.category)!.amount });
-    }
-    add({ type: 'small', text: 'Interest on a loan for the rental property is declared with the interest deductions in OmaVero.' });
-  }
+  add(
+    { type: 'h2', text: 'Interest on your loan' },
+    {
+      type: 'small',
+      text: 'Interest on a loan for the rental property is declared with the interest deductions in OmaVero, not on this form. Your bank reports it, so it is usually pre-filled. The estimate here does not count it.',
+    },
+  );
   add(...records(apt, t, share, tr));
   return out;
 }
@@ -230,7 +227,7 @@ function records(apt: ApartmentView, t: TaxResult, share: OwnerShare, tr: Transl
   if (notDeductible.length) {
     add({ type: 'h2', text: m('pdf.notDeducted') });
     for (const l of notDeductible) {
-      const reason = (['financing_charge', 'furniture', 'loan_interest'] as const).find((c) => c === l.category);
+      const reason = (['financing_charge', 'furniture'] as const).find((c) => c === l.category);
       add(
         { type: 'amount', left: m('pdf.notDeductible', { what: categoryLabel(m, l.category) }), total: l.amount, mine: mine(l.category) },
         { type: 'small', text: m(reason ? `pdf.reason.${reason}` : 'pdf.reason.other') },

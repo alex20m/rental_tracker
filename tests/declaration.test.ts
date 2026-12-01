@@ -26,6 +26,9 @@ const apt: ApartmentView = {
   acquisitionCosts: [],
   mySale: null,
   myPurchaseHasPhoto: false,
+  myInvestment: null,
+  myLoanYears: [],
+  myLoanMonths: [],
   rents: [{ month: '2025-01', status: 'paid', amount: 800, receivedDate: '2025-01-03', note: '' }],
   costs: [{ id: 'c1', date: '2025-02-01', category: 'repairs', description: 'Tap "kitchen"', amount: 120, hasReceipt: true }],
   mySharePct: 25,
@@ -104,12 +107,15 @@ describe("the declaration's PDF", () => {
     expect(pdf).toContain('(680,00 EUR) Tj');
   });
 
-  it('puts loan interest under Interest on debts, spread costs as this year’s part in Other expenses, and a funded financing charge as not deductible', async () => {
+  it('leaves the loan’s interest to the bank, puts spread costs as this year’s part in Other expenses, and a funded financing charge as not deductible', async () => {
     const flat: ApartmentView = {
       ...apt,
       settings: { ...apt.settings, propertyType: 'share' },
+      // The interest entered month by month on the investment page: none of it is a rental cost or in the estimate.
+      myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, loanMode: 'split', monthlyPayment: 0 },
+      myLoanYears: [{ year: 2025, balance: 95000 }],
+      myLoanMonths: [{ month: '2025-03', interest: 7800, amortization: 400 }],
       costs: [
-        { id: 'i', date: '2025-03-01', category: 'loan_interest', description: '', amount: 400, hasReceipt: true },
         { id: 'p', date: '2025-04-01', category: 'improvement', description: '', amount: 3000, hasReceipt: true },
         { id: 'f', date: '2025-05-01', category: 'furniture', description: '', amount: 2000, hasReceipt: true },
         { id: 'r', date: '2025-06-01', category: 'financing_charge', description: '', amount: 90, hasReceipt: true },
@@ -118,16 +124,18 @@ describe("the declaration's PDF", () => {
     };
     const pdf = await pdfFor(flat, 100);
 
-    // Only the maintenance charge is in its field; interest is entered under Interest on debts.
+    // Only the maintenance charge is in its field; the interest is the bank's to report, under Interest on debts.
     expect(pdf).toMatch(/Monthly maintenance charges and water charges \\\(your portion\\\)\) Tj[\s\S]*?\(200,00 EUR\) Tj/);
-    expect(pdf).toMatch(/\(4 · Other deductions: Interest on debts\) Tj[\s\S]*?Loan interest \\\(your portion\\\)\) Tj[\s\S]*?\(400,00 EUR\) Tj/);
+    expect(pdf).toMatch(/\(4 · Other deductions: Interest on debts\) Tj[\s\S]*?Banks report loans and interest/);
+    expect(pdf).not.toContain('7 800');
     // "Other expenses" is the improvement's tenth and the sofa's quarter, with the parts under it.
     expect(pdf).toMatch(/\(Other expenses\) Tj[\s\S]*?\(800,00 EUR\) Tj/);
     expect(pdf).toMatch(/of which Basic improvements, this year.s part\) Tj[\s\S]*?\(300,00 EUR\) Tj/);
     expect(pdf).toMatch(/of which Furniture & appliances, this year.s part\) Tj[\s\S]*?\(500,00 EUR\) Tj/);
     expect(pdf).toContain('(Not deductible: Financing charge) Tj');
-    // 800 − 200 − 400 interest − 300 − 500 = −600.
-    expect(pdf).toContain('(-600,00 EUR) Tj');
+    // 800 − 200 − 300 − 500 = −200, and the estimate is on that alone: 30 % of it credited.
+    expect(pdf).toContain('(-200,00 EUR) Tj');
+    expect(pdf).toMatch(/\(60,00 EUR\) Tj/);
   });
 
   it('shows a single column for a sole owner', async () => {

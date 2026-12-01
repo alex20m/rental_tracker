@@ -613,18 +613,34 @@ test.describe('costs and receipts', () => {
     await expect(page.locator('.hero .big')).toHaveText('0,00 €');
   });
 
-  test('refuses loan interest when the rent is below the usual, saying why', async ({ page, api }) => {
-    api.addApartment({ name: 'Flat', belowMarketRent: true });
+  test('keeps loan interest logged before apart: says it belongs to the loan, and offers the category to no new cost', async ({ page, api }) => {
+    api.addApartment({ name: 'Flat' }, {
+      costs: [{ id: 'c1', date: `${m(3)}-01`, category: 'loan_interest', description: 'Old interest', amount: 300, hasReceipt: false }],
+    });
     await page.goto('/');
     await section(page, 'Costs');
-    await page.getByRole('button', { name: 'Add cost' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Add cost' });
-    await sheet.getByLabel('Amount (€)').fill('300');
-    await sheet.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Loan interest' });
 
-    await expect(sheet.getByText('Not deductible', { exact: true })).toBeVisible();
+    await expect(page.locator('.list li')).toContainText('Interest belongs to the loan');
+    await page.getByRole('button', { name: /Old interest/ }).click();
+    const view = page.getByRole('dialog', { name: 'Cost' });
+    await expect(view.locator('.chip')).toHaveText('Interest belongs to the loan');
+
+    // Its own category stays on show while it is edited, so it can be moved to another.
+    await view.getByRole('button', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit cost' });
+    const category = edit.getByRole('combobox', { name: 'Category' });
+    await expect(category).toHaveValue('loan_interest');
+    await expect(category.locator('option', { hasText: 'Loan interest' })).toHaveCount(1);
     await openInfo(page, 'About not deductible');
-    await expect(page.getByRole('note')).toContainText('Interest is not deductible when the rent is below the usual rent.');
+    await expect(page.getByRole('note')).toContainText('it is part of the loan payments you enter on the Investment page');
+    await page.keyboard.press('Escape');
+    await edit.getByRole('button', { name: 'Cancel' }).click();
+    await view.getByRole('button', { name: 'Close' }).click();
+
+    // A new cost cannot take it.
+    await page.getByRole('button', { name: 'Add cost' }).click();
+    const add = page.getByRole('dialog', { name: 'Add cost' });
+    await expect(add.getByRole('combobox', { name: 'Category' }).locator('option', { hasText: 'Loan interest' })).toHaveCount(0);
   });
 
   test('works out a trip in one’s own car from the kilometres, at the rate of the year', async ({ page, api }) => {

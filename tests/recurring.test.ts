@@ -38,7 +38,8 @@ describe('nextMonth', () => {
 describe('which costs can repeat', () => {
   it('leaves out improvements and furniture, which are spread over years rather than paid monthly', () => {
     expect(RECURRING_CATEGORIES).toContain('maintenance_charge');
-    expect(RECURRING_CATEGORIES).toContain('loan_interest');
+    // Loan interest is no cost to log at all now: it belongs to the owner's loan.
+    expect(RECURRING_CATEGORIES).not.toContain('loan_interest');
     expect(RECURRING_CATEGORIES).not.toContain('improvement');
     expect(RECURRING_CATEGORIES).not.toContain('furniture');
   });

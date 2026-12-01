@@ -228,18 +228,19 @@ export function movableDetail(ledger: Pick<Ledger, 'settings' | 'costs'>, year: 
   return { start: sum((i) => i.start), added: sum((i) => i.added), part: sum((i) => i.part), end: sum((i) => i.end), items };
 }
 
-export type CostDeduction = 'expense' | 'none' | 'improvement' | 'addition' | 'furniture' | 'interest';
+export type CostDeduction = 'expense' | 'none' | 'improvement' | 'addition' | 'furniture';
 
 /**
  * How one logged cost is deducted for this apartment:
- * `expense`, `interest` — as a whole, in the year paid (interest on the other form);
+ * `expense` — as a whole, in the year paid;
  * `improvement`, `furniture` — this year's part of a cost spread over years;
  * `addition` — a property's improvement, which joins the building's cost;
- * `none` — not deducted.
+ * `none` — not deducted (a loan interest logged as a cost before is one: the
+ *   interest is the owner's own now, entered with their loan).
  */
 export function deductionOf(
   cost: Pick<CostEntry, 'category' | 'amount' | 'spreadYears'> & Partial<Pick<CostEntry, 'date'>>,
-  settings: Pick<ApartmentSettings, 'financingChargeDeductible' | 'furnishing' | 'propertyType' | 'belowMarketRent'>,
+  settings: Pick<ApartmentSettings, 'financingChargeDeductible' | 'furnishing' | 'propertyType'>,
 ): CostDeduction {
   const rules = rulesFor(cost.date ? yearOf(cost.date) : LATEST_RULES_YEAR);
   switch (CATEGORIES[cost.category].treatment) {
@@ -252,7 +253,8 @@ export function deductionOf(
     case 'improvement':
       return settings.propertyType === 'property' ? 'addition' : 'improvement';
     case 'interest':
-      return settings.belowMarketRent ? 'none' : 'interest';
+      // Loan interest is no longer a cost of the flat; one logged as a cost before is not deducted here.
+      return 'none';
     default:
       return 'expense';
   }
@@ -324,7 +326,7 @@ export function computeTax(ledger: Ledger, year: number, today: Date = new Date(
   // Costs deducted (or refused) as a whole this year; spread ones are depreciation.
   const wholeCosts = costsInYear.filter((c) => {
     const d = deductionOf(c, s);
-    return d === 'expense' || d === 'none' || d === 'interest';
+    return d === 'expense' || d === 'none';
   });
   const lines: TaxLine[] = COST_CATEGORIES.map((cat) => {
     const ofCat = wholeCosts.filter((c) => c.category === cat);

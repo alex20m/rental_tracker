@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import type { ApartmentView } from '@/lib/domain/types';
-import { CATEGORIES } from '@/lib/domain/types';
 import { computeTax, deductionsOf, eur, ownerShare } from '@/lib/domain/tax';
 import { buildChecklist } from '@/lib/domain/checklist';
 import { buildPackage, buildPdf } from '@/lib/client/declaration';
@@ -128,11 +127,6 @@ export default function Tax({ apt, year, taxpayerName, scope, onScope, go }: Pro
                   {!l.deductible && (
                     <span className="chip warn" style={{ marginLeft: 6 }}>
                       {t('common.notDeductible')}
-                    </span>
-                  )}
-                  {CATEGORIES[l.category].treatment === 'interest' && (
-                    <span className="chip" style={{ marginLeft: 6 }}>
-                      {t('tax.separately')}
                     </span>
                   )}
                   <Info about={label}>

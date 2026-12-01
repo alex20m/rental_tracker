@@ -29,6 +29,9 @@ const apartment = (settings: Partial<ApartmentView['settings']>, costs: CostEntr
   acquisitionCosts: [],
   mySale: null,
   myPurchaseHasPhoto: false,
+  myInvestment: null,
+  myLoanYears: [],
+  myLoanMonths: [],
   rents,
   costs,
   mySharePct: pct,
@@ -96,7 +99,6 @@ describe('the declaration for a flat in a housing company', () => {
       ['Kapitalvederlag som bolaget intäktsfört (egen andel)', 80],
       ['Kostnader för årliga reparationer (egen andel)', 120],
       ['Övriga kostnader', 96],
-      ['Lånets räntor (egen andel)', 400],
     ]);
   });
 
@@ -107,7 +109,6 @@ describe('the declaration for a flat in a housing company', () => {
       ['Yhtiön tulouttamat pääomavastikkeet (oma osuus)', 80],
       ['Vuosikorjausten kulut (oma osuus)', 120],
       ['Muut kulut', 96],
-      ['Lainan korot (oma osuus)', 400],
     ]);
   });
 
@@ -118,7 +119,6 @@ describe('the declaration for a flat in a housing company', () => {
       ['Charges for financial costs entered as income by the company (your portion)', 80],
       ['Annual repairs (your portion)', 120],
       ['Other expenses', 96],
-      ['Loan interest (your portion)', 400],
     ]);
   });
 
@@ -133,18 +133,16 @@ describe('the declaration for a flat in a housing company', () => {
     expect(parts('en')).toEqual([['of which Insurance', 96]]);
   });
 
-  it('puts loan interest under Interest on debts, not in the rental income fields', () => {
+  it('leaves the loan interest to the bank under Interest on debts, with no field of its own, even one logged as a cost before', () => {
+    // The flat logged 400 € as loan interest before interest moved to the loan: it is on no field.
     const blocks = model(flat, 2025, 'en');
-    const at = (label: string) => blocks.findIndex((b) => b.type === 'field' && b.label === label);
-    expect(at('Loan interest (your portion)')).toBeGreaterThan(blocks.findIndex((b) => b.type === 'h2' && b.text.startsWith('4 ·')));
-    expect(at('Other expenses')).toBeLessThan(blocks.findIndex((b) => b.type === 'h2' && b.text.startsWith('4 ·')));
+    const step4 = blocks.findIndex((b) => b.type === 'h2' && b.text.startsWith('4 ·'));
+    expect(blocks.slice(step4).some((b) => b.type === 'field')).toBe(false);
+    expect(blocks.findIndex((b) => b.type === 'field' && b.label === 'Other expenses')).toBeLessThan(step4);
+    expect(texts(blocks)).toContain('Banks report loans and interest');
     expect(texts(blocks)).toContain('Interest is not entered in the rental income form');
-  });
-
-  it('says there is nothing to enter under Interest on debts when no loan interest was paid', () => {
-    const blocks = model(apartment({}, []), 2025, 'sv');
-    expect(fields(blocks).map((f) => f[0])).not.toContain('Lånets räntor (egen andel)');
-    expect(texts(blocks)).toContain('Inget att fylla i: inga låneräntor har bokförts för den här lägenheten.');
+    // And with no loan at all, the same note: the app does not know the interest either way.
+    expect(texts(model(apartment({}, []), 2025, 'sv'))).toContain('Bankerna rapporterar lån och räntor');
   });
 
   it('gives the flat as OmaVero asks for it: housing company, flat, share, and the period it was let', () => {

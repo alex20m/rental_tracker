@@ -100,6 +100,8 @@ export default function Costs({ apt, year, onChanged }: Props) {
 /** The chip saying how a cost is deducted, when it is anything but in full the year it is paid. */
 function HowDeducted({ apt, cost }: { apt: ApartmentView; cost: CostEntry }) {
   const { t, lang } = useI18n();
+  // Interest is entered with the loan now; one logged as a cost before is not counted, and says where it belongs.
+  if (cost.category === 'loan_interest') return <span className="chip warn">{t('costs.interestMoved')}</span>;
   const how = deductionOf(cost, apt.settings);
   if (how === 'none') return <span className="chip warn">{t('common.notDeductible')}</span>;
   if (how === 'improvement') return <span className="chip">{t('costs.overYears', { n: improvementYears(cost) })}</span>;
@@ -267,12 +269,7 @@ function CostForm({
   const spreads = cat.treatment === 'improvement' && apt.settings.propertyType === 'share';
   const { minYears, maxYears } = rules.improvement;
   const validYears = !spreads || (Number.isInteger(spreadYears) && spreadYears >= minYears && spreadYears <= maxYears);
-  const why =
-    cat.treatment === 'furniture'
-      ? t('costs.reason.flatRate')
-      : cat.treatment === 'interest'
-        ? t('costs.reason.belowMarket')
-        : t(`cat.${category}.hint`, params);
+  const why = cat.treatment === 'furniture' ? t('costs.reason.flatRate') : t(`cat.${category}.hint`, params);
   const kmFilled = Number(kilometres) > 0;
 
   return (
@@ -303,7 +300,8 @@ function CostForm({
         {t('costs.category')}
       </Label>
       <select id="cost-category" value={category} onChange={(e) => setCategory(e.target.value as CostCategory)}>
-        {COST_CATEGORIES.map((k) => (
+        {/* A cost logged as loan interest before keeps its category on show, though no new one can take it. */}
+        {(COST_CATEGORIES.includes(category) ? COST_CATEGORIES : [...COST_CATEGORIES, category]).map((k) => (
           <option key={k} value={k}>
             {t(`cat.${k}.label`)}
           </option>
