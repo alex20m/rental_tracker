@@ -265,9 +265,11 @@ column does not also have. Beside a column of cards, the bare summary starts
   ways to fill them in; month by month is a `.loan-months` grid of the month
   and two fields, interest and repayment.
 - **Investment charts:** income and costs (`.mc`): a pair of bars per month,
-  rent `--bar-rent` and costs `--bar-cost`, on one scale; each month is a
-  button, and pointing at or focusing one says it in words under the chart
-  (otherwise the year's totals). Costs by kind (`.kinds`): one `--bar-cost` bar
+  rent `--bar-rent` and costs `--bar-cost`, on one scale; it works as the
+  chart on Home does: each month is a button, a tap picks it, the other
+  months' bars step back to 35 % opacity and the legend spells out its rent
+  and costs, and a second tap goes back to the whole year, which the legend
+  shows by default. Looking at another year starts with no month picked. Costs by kind (`.kinds`): one `--bar-cost` bar
   per category under its name and amount, the largest first and full width.
   Cash flow by year: `--bar-net` columns on a zero line, rounded at the end
   away from zero, the year and its amount under each column and the year
@@ -350,6 +352,11 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-12:** The investment page's monthly chart works as Home's: a tap
+  picks a month and the legend spells out its rent and costs, a second tap
+  goes back to the year. It used to follow the pointer and focus, which a
+  phone only half does, and said the month in a line of its own under the
+  legend.
 - **2026-12:** The investment page's cash flow and profit sit side by side on a
   phone too, instead of stacked, with the figures one type step smaller there
   (`--text-2xl`) so five-figure amounts still fit, and the two halves sharing

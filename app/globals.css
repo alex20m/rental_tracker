@@ -391,14 +391,15 @@ a.btn.primary { color: var(--brand-ink); }
 /* Rent and costs month by month: a pair of bars per month, each month a button to read it by. */
 .mc { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; margin-top: var(--space-xs); }
 .mc-month { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2xs); padding: 0; border: 0; border-radius: var(--radius-input); background: none; cursor: pointer; }
-.mc-month.on { background: var(--tint); }
 .mc-month:focus-visible { outline-offset: -2px; }
 .mc-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 120px; padding: 0 2px; border-bottom: 1px solid var(--line); }
 .mc-bars i { flex: 1; max-width: 12px; border-radius: 4px 4px 0 0; background: var(--bar-rent); }
 .mc-bars i.out { background: var(--bar-cost); }
 .mc-name { font-size: var(--text-xs); color: var(--muted); text-align: center; overflow: hidden; white-space: nowrap; }
-.mc-month.on .mc-name { color: var(--text); font-weight: 600; }
-.mc-readout { min-height: 3em; margin: var(--space-sm) 0 0; }
+/* As on Home's chart: a tapped month keeps its colour and the rest step back; its amounts are spelled out in the legend. */
+.mc-bars i { transition: opacity var(--dur-short) var(--ease-out); }
+.mc.picked .mc-month:not(.on) .mc-bars i { opacity: 0.35; }
+.mc-month.on .mc-name, .mc-month:hover .mc-name { color: var(--text); font-weight: 600; }
 /* The year's costs by kind: the largest first, each a bar against the largest. */
 .kinds { list-style: none; margin: var(--space-xs) 0 0; padding: 0; display: grid; gap: var(--space-sm); }
 .kind-head { display: flex; justify-content: space-between; gap: var(--space-sm); font-size: var(--text-sm); }

@@ -33,17 +33,14 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * flow, interest and repayment together, and is never split or worked out.
  */
 export default function Investment({ apt, year, onChanged }: Props) {
-  const { t, lang } = useI18n();
-  const [active, setActive] = useState<number | null>(null);
+  const { t } = useI18n();
   const s = investmentSummary(apt, year);
   const y = s.year;
   const costs = round2(y.runningCosts + y.investments);
   const months = cashByMonth(apt, year);
-  const monthBars = shareOfLargest(months.flatMap((m) => [m.rentIn, m.costsOut]));
   const kinds = costsByCategory(apt, year);
   const kindBars = shareOfLargest(kinds.map((k) => k.amount));
   const cashYears = columnChart(s.years.map((r) => r.cashFlow));
-  const names = monthsShort(lang);
   const ratio = (n: number | null) => (n === null ? '—' : pct(n));
 
   /** A key figure: its name with its explanation behind an "i", its value, and where the value comes from when it matters. */
@@ -57,15 +54,6 @@ export default function Investment({ apt, year, onChanged }: Props) {
       {note && <div className="note">{note}</div>}
     </div>
   );
-
-  /** A month in words: its rent and its costs. */
-  const monthSays = (m: CashMonth) =>
-    t('inv.monthSays', {
-      // It opens the sentence, and Swedish and Finnish write month names in lower case.
-      month: capitalize(monthTitle(`${year}-${String(m.month).padStart(2, '0')}`, lang)),
-      rent: eur(m.rentIn),
-      costs: eur(m.costsOut),
-    });
 
   return (
     <>
@@ -100,46 +88,8 @@ export default function Investment({ apt, year, onChanged }: Props) {
       </section>
 
       {months.length > 0 && (
-        <section className="panel" aria-label={t('inv.monthly', { year })}>
-          <Heading info={<Info about={t('inv.monthlyAbout')}>{t('inv.monthlyInfo')}</Info>}>{t('inv.monthly', { year })}</Heading>
-          <div className="mc">
-            {months.map((m, i) => (
-              <button
-                key={m.month}
-                type="button"
-                className={'mc-month' + (active === i ? ' on' : '')}
-                aria-label={monthSays(m)}
-                onMouseEnter={() => setActive(i)}
-                onMouseLeave={() => setActive(null)}
-                onFocus={() => setActive(i)}
-                onBlur={() => setActive(null)}
-              >
-                <span className="mc-bars" aria-hidden="true">
-                  <i className="in" style={{ height: `${monthBars[2 * i]}%` }} />
-                  <i className="out" style={{ height: `${monthBars[2 * i + 1]}%` }} />
-                </span>
-                <span className="mc-name" aria-hidden="true">
-                  {names[m.month - 1]}
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="legend">
-            <span>
-              <i />
-              {t('inv.kpi.rent')}
-            </span>
-            <span>
-              <i className="cost" />
-              {t('inv.kpi.costs')}
-            </span>
-          </div>
-          <p className="msg mc-readout">
-            {active === null
-              ? t('inv.yearSays', { year, rent: eur(y.rentIncome), costs: eur(costs) })
-              : monthSays(months[active]!)}
-          </p>
-        </section>
+        // Keyed by the year, so a month picked in one year is not carried into another.
+        <MonthlyChart key={year} months={months} year={year} rent={y.rentIncome} costs={costs} />
       )}
 
       <section className="panel" aria-label={t('inv.statement', { year })}>
@@ -307,6 +257,65 @@ export default function Investment({ apt, year, onChanged }: Props) {
 
       <LoanForm key={year} apt={apt} year={year} onChanged={onChanged} />
     </>
+  );
+}
+
+/**
+ * The year's rent and costs month by month, worked the same way as the chart on
+ * Home: each month is a button, a tap picks it and the legend spells out its
+ * rent and costs, and a second tap goes back to the whole year, which the
+ * legend shows otherwise.
+ */
+function MonthlyChart({ months, year, rent, costs }: { months: CashMonth[]; year: number; rent: number; costs: number }) {
+  const { t, lang } = useI18n();
+  // The month (1–12) whose amounts the legend spells out; null spells out the whole year.
+  const [picked, setPicked] = useState<number | null>(null);
+  const bars = shareOfLargest(months.flatMap((m) => [m.rentIn, m.costsOut]));
+  const names = monthsShort(lang);
+  const titleOf = (m: number) => monthTitle(monthKey(year, m), lang);
+  const shown = months.find((m) => m.month === picked);
+
+  return (
+    <section className="panel" aria-label={t('inv.monthly', { year })}>
+      <Heading info={<Info about={t('inv.monthlyAbout')}>{t('inv.monthlyInfo')}</Info>}>{t('inv.monthly', { year })}</Heading>
+      <div className={'mc' + (picked === null ? '' : ' picked')}>
+        {months.map((m, i) => (
+          <button
+            key={m.month}
+            type="button"
+            className={'mc-month' + (m.month === picked ? ' on' : '')}
+            aria-pressed={m.month === picked}
+            aria-label={t('inv.monthSays', {
+              // It opens the name, and Swedish and Finnish write month names in lower case.
+              month: capitalize(titleOf(m.month)),
+              rent: eur(m.rentIn),
+              costs: eur(m.costsOut),
+            })}
+            // A second tap on the same month goes back to the whole year.
+            onClick={() => setPicked(m.month === picked ? null : m.month)}
+          >
+            <span className="mc-bars" aria-hidden="true">
+              <i className="in" style={{ height: `${bars[2 * i]}%` }} />
+              <i className="out" style={{ height: `${bars[2 * i + 1]}%` }} />
+            </span>
+            <span className="mc-name" aria-hidden="true">
+              {names[m.month - 1]}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="legend" role="status">
+        <span className="when">{shown ? titleOf(shown.month) : t('inv.wholeYear', { year })}</span>{' '}
+        <span>
+          <i />
+          {t('inv.kpi.rent')} <span className="num">{eur(shown ? shown.rentIn : rent)}</span>
+        </span>{' '}
+        <span>
+          <i className="cost" />
+          {t('inv.kpi.costs')} <span className="num">{eur(shown ? shown.costsOut : costs)}</span>
+        </span>
+      </div>
+    </section>
   );
 }
 
