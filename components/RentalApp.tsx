@@ -93,6 +93,11 @@ export default function RentalApp() {
   const toggle = useRef<HTMLButtonElement>(null);
   const usingKeyboard = useRef(false);
   const [error, setError] = useState('');
+  // Whether the page open has changes it has not saved, which leaving it would lose.
+  const unsaved = useRef(false);
+  const markUnsaved = useCallback((changed: boolean) => {
+    unsaved.current = changed;
+  }, []);
 
   // A 401 has already sent the browser to /sign-in (lib/client/api.ts).
   const fail = useCallback((e: unknown) => setError((e as Error).message), []);
@@ -164,9 +169,12 @@ export default function RentalApp() {
     return [...set].filter(Boolean).sort((a, b) => b - a);
   }, [details, thisYear]);
 
-  const go: Go = (to) => {
-    setTab(to);
+  /** Does `then`, which leaves the page open, unless it has changes not saved and the person chooses to stay. */
+  const leaving = (then: () => void) => {
+    if (!unsaved.current || confirm(t('inv.unsaved'))) then();
   };
+
+  const go: Go = (to) => leaving(() => setTab(to));
 
   /**
    * Close the drawer. A keyboard user gets focus back on the ☰ that opened it; after a tap it is
@@ -241,7 +249,7 @@ export default function RentalApp() {
         </button>
         {inApartment ? <h1 className="grow aptname">{aptName}</h1> : <div className="grow brand">{t('app.name')}</div>}
         {scopeApt && <ScopeToggle sharePct={scopeApt.mySharePct} scope={scope} onScope={setScope} />}
-        {showYear && <YearSelect year={year} years={years} onChange={setYear} />}
+        {showYear && <YearSelect year={year} years={years} onChange={(y) => leaving(() => setYear(y))} />}
       </header>
 
       <ErrorNote message={error} />
@@ -308,7 +316,7 @@ export default function RentalApp() {
           {apt && tab === 'tax' && (
             <Tax apt={apt} year={year} taxpayerName={account.name} scope={scope} onScope={setScope} go={go} />
           )}
-          {apt && tab === 'investment' && <Investment apt={apt} year={year} onChanged={reloadSelected} />}
+          {apt && tab === 'investment' && <Investment apt={apt} year={year} onChanged={reloadSelected} onUnsaved={markUnsaved} />}
           {apt && tab === 'sale' && <Sale apt={apt} onChanged={reloadSelected} />}
           {apt && tab === 'checklist' && <Checklist apt={apt} onChanged={reloadSelected} />}
           {apt && tab === 'settings' && (

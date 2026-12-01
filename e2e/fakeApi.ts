@@ -311,8 +311,10 @@ export class FakeApi {
     }
     if (sub === 'investment' && !subId && method === 'PUT') {
       const details = body as unknown as NonNullable<ApartmentView['myInvestment']>;
-      const { loanMode, ...amounts } = details;
-      apt.myInvestment = loanMode !== 'monthly' || Object.values(amounts).some((v) => v !== 0) ? details : null;
+      // As the store: the way of entering the loan, or an answer, is kept with nothing else.
+      const { loanMode, hasLoan = null, hasDebtShare = null, ...amounts } = details;
+      const kept = loanMode !== 'monthly' || hasLoan !== null || hasDebtShare !== null || Object.values(amounts).some((v) => v !== 0);
+      apt.myInvestment = kept ? details : null;
       return ok;
     }
     if (sub === 'investment' && subId === 'loan' && leaf && method === 'PUT') {

@@ -371,7 +371,8 @@ a.btn.primary { color: var(--brand-ink); }
    Each half spans the duo's two rows (subgrid), so the figures stay level when one label wraps onto two lines.
    On a phone the figures are a size down, so a five-figure amount still fits its half on one line. */
 .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-md); }
-.duo > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; }
+/* Three rows: the label, the figure, and what it is counted without when it is (an empty row has no height). */
+.duo > div { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
 .duo .big { font-size: var(--text-2xl); }
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md) var(--space-sm); margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--line); }
 .kpis.in-panel { margin-top: var(--space-md); }
@@ -380,6 +381,8 @@ a.btn.primary { color: var(--brand-ink); }
 .kpi .v { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.1; font-weight: 700; letter-spacing: var(--tracking-display); font-variant-numeric: proportional-nums; }
 .since { margin-top: var(--space-md); border-top: 1px solid var(--line); }
 .kpi .note { margin-top: var(--space-3xs); font-size: var(--text-xs); color: var(--muted); }
+/* What a figure is counted without: an amber chip under it. */
+.mark { margin-top: var(--space-3xs); }
 .group-head { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--line); font-size: var(--text-md); font-weight: 600; }
 .group-head + .seg { margin-top: var(--space-sm); }
 .loan-months { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs) var(--space-sm); align-items: center; margin-top: var(--space-md); }
@@ -429,6 +432,10 @@ a.btn.primary { color: var(--brand-ink); }
 .alert a { color: inherit; font-weight: 600; }
 .notice { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--tray); color: var(--text); font-size: var(--text-sm); }
 .notice a { color: inherit; font-weight: 600; }
+/* What is still missing, a list of taps to where each is filled in. */
+.notice.gaps { align-items: flex-start; }
+.notice.gaps ul { list-style: none; margin: var(--space-3xs) 0 0; padding: 0; }
+.notice.gaps .link { text-align: left; }
 .msg { font-size: var(--text-sm); color: var(--text-2); }
 .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); text-align: center; padding: var(--space-xl) var(--space-xs); color: var(--text-2); }
 .spinner { width: 28px; height: 28px; margin: 30dvh auto 0; border: 3px solid var(--line); border-top-color: var(--brand); border-radius: var(--radius-pill); animation: spin 0.8s linear infinite; }
