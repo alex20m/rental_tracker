@@ -18,3 +18,9 @@ export function nextMonth(month: string): string {
 
 /** The day a registered date repeats on: its own, but at most the 28th so every month has it. */
 export const repeatDay = (date: string): number => Math.min(Number(date.slice(8, 10)), 28);
+
+/** The day of the month typed into a form, or null when it is not a whole day from 1 to 28. */
+export function parseDayOfMonth(s: string): number | null {
+  const n = Number(s);
+  return Number.isInteger(n) && n >= 1 && n <= 28 ? n : null;
+}

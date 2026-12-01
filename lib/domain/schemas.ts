@@ -175,18 +175,22 @@ export const acquisitionSchema = z
   })
   .strict();
 
-/** Ask for the cost or rent being registered to repeat every month, from the month after. */
-const repeat = z.boolean().optional();
+/** The day of the month, never past the 28th so that every month has it. */
+const dayOfMonth = z.number().int().min(1).max(28);
 
-export const newCostSchema = costSchema.safeExtend({ repeatMonthly: repeat }).refine(
+/**
+ * Ask for the cost or rent being registered to repeat every month, from the
+ * month after, on `repeatDayOfMonth` — or, when that is left out, on the day
+ * of the month it was paid.
+ */
+const repeat = { repeatMonthly: z.boolean().optional(), repeatDayOfMonth: dayOfMonth.optional() };
+
+export const newCostSchema = costSchema.safeExtend(repeat).refine(
   (c) => !c.repeatMonthly || (RECURRING_CATEGORIES as readonly string[]).includes(c.category),
   { message: 'This kind of cost cannot repeat every month', path: ['repeatMonthly'] },
 );
 
-export const newRentSchema = rentSchema.safeExtend({ repeatMonthly: repeat });
-
-/** The day of the month, never past the 28th so that every month has it. */
-const dayOfMonth = z.number().int().min(1).max(28);
+export const newRentSchema = rentSchema.safeExtend(repeat);
 
 const recurringAmount = money.refine((n) => n > 0, 'Amount must be more than zero');
 const recurringCategory = z.enum(RECURRING_CATEGORIES as [CostCategory, ...CostCategory[]]);

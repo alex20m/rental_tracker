@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { portfolio, type Actor, type Portfolio } from '@/lib/portfolio';
 import { defaultSettings } from '@/lib/domain/types';
-import { RECURRING_CATEGORIES, nextMonth } from '@/lib/domain/recurring';
+import { RECURRING_CATEGORIES, nextMonth, parseDayOfMonth } from '@/lib/domain/recurring';
 import { testDb, type TestDb } from './support/testDb';
 
 const alice: Actor = { userId: 'usr_alice', email: 'alice@example.test' };
@@ -32,6 +32,18 @@ describe('nextMonth', () => {
   it('moves to the next month and rolls over the year', () => {
     expect(nextMonth('2026-09')).toBe('2026-10');
     expect(nextMonth('2026-12')).toBe('2027-01');
+  });
+});
+
+describe('parseDayOfMonth', () => {
+  it('reads a whole day from the 1st to the 28th', () => {
+    expect(parseDayOfMonth('1')).toBe(1);
+    expect(parseDayOfMonth('15')).toBe(15);
+    expect(parseDayOfMonth('28')).toBe(28);
+  });
+
+  it('refuses a day that not every month has, a fraction, and nothing at all', () => {
+    for (const s of ['0', '29', '31', '-1', '1.5', '', ' ', 'abc']) expect(parseDayOfMonth(s), JSON.stringify(s)).toBeNull();
   });
 });
 

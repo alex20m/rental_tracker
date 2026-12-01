@@ -61,6 +61,9 @@ export type RecurringInput =
   | { kind: 'rent'; description: string; amount: number; dayOfMonth: number; firstMonth: string };
 export type RecurringPatch = { category?: CostCategory; description: string; amount: number; dayOfMonth: number };
 
+/** Repeat what is being registered every month, on `repeatDayOfMonth` (1–28). */
+export type Repeat = { repeatMonthly?: true; repeatDayOfMonth?: number };
+
 export const api = {
   me: () => call<{ userId: string; name: string; email: string; emailVerified: boolean }>('GET', '/api/me'),
   portfolio: () => call<{ apartments: PortfolioItem[]; emailVerified: boolean }>('GET', '/api/apartments'),
@@ -71,11 +74,11 @@ export const api = {
   /** Replaces the checklist every owner of the apartment shares. */
   setChecklist: (id: string, items: ChecklistItem[]) => call('PUT', `${apt(id)}/checklist`, { items }),
 
-  putRent: (id: string, month: string, rent: RentInput & { repeatMonthly?: boolean }) =>
+  putRent: (id: string, month: string, rent: RentInput & Repeat) =>
     call('PUT', `${apt(id)}/rents/${month}`, rent),
   deleteRent: (id: string, month: string) => call('DELETE', `${apt(id)}/rents/${month}`),
 
-  createCost: (id: string, cost: CostInput & { repeatMonthly?: boolean }) => call<{ id: string }>('POST', `${apt(id)}/costs`, cost),
+  createCost: (id: string, cost: CostInput & Repeat) => call<{ id: string }>('POST', `${apt(id)}/costs`, cost),
   updateCost: (id: string, costId: string, cost: CostInput) => call('PUT', `${apt(id)}/costs/${costId}`, cost),
   deleteCost: (id: string, costId: string) => call('DELETE', `${apt(id)}/costs/${costId}`),
   receiptUrl: (id: string, costId: string) => `${apt(id)}/costs/${costId}/receipt`,
