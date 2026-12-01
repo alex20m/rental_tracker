@@ -103,6 +103,8 @@ chrome token to that.
 | `--bad-soft` | 95% 0.03 27 | 28% 0.05 27 | Unpaid month tiles, error notes. |
 | `--bar-rent` | 52% 0.13 150 | 62% 0.13 150 | Rent bars in the chart. |
 | `--bar-cost` | 78% 0.15 80 | 84% 0.13 82 | Cost bars in the chart (yellow). |
+| `--bar-net` | 25% 0 0 | 90% 0 0 | A result in the investment's charts: a profit, what is left, the owner's equity. |
+| `--bar-quiet` | 68% 0 0 | 50% 0 0 | The loan, and the second series beside a result (what was left on the account). |
 | `--field-edge` | 62% 0 0 | 46% 0 0 | A field's border, kept at 3:1. |
 | `--scrim` | 0% 0 0 / 0.38 | 0% 0 0 / 0.62 | Behind dialogs and the menu. |
 | `--knob` | 100% 0 0 | 96% 0 0 | A switch's bead. |
@@ -112,6 +114,10 @@ chrome token to that.
 2.08:1 dark; the test asks for at least 1.8:1), so the chart still reads for
 someone who cannot tell red from green. Never draw two data series in red and
 green of similar lightness.
+
+`--bar-net` and `--bar-quiet` are greys: a result or a loan is not a status, so
+they stay in the logo's black and white, at least 3:1 apart and each visible on
+the card (the theme test holds both).
 
 ### Status, in one place
 
@@ -189,6 +195,9 @@ column does not also have. Beside a column of cards, the bare summary starts
   field beside it. Hover lifts 1px with a shadow; press scales to 0.97.
   Disabled: tint fill, muted text, not-allowed cursor.
 - **Fields:** 48px, `--field-edge` border, 14px radius, focus ring inside.
+  Fields side by side (`.cols.fields`) line up in their row whatever their
+  labels do: a label that wraps to two lines on a phone leaves its field level
+  with the one beside it.
   Selects draw `--chevron` 16px in from the right. Labels sit above, 14px,
   weight 500. A date or month value starts on the left and sits on the
   field's middle, like typed text, not where iOS puts it.
@@ -228,11 +237,42 @@ column does not also have. Beside a column of cards, the bare summary starts
   tap goes back to the whole year, which the legend shows by default. The
   legend's first line names what it is showing, so picking a month never
   changes the card's height.
-- **Dialogs** (`Sheet`): the title stays put while the body scrolls; Escape,
-  the backdrop and × close it, from the first frame it is on screen. The page
-  behind holds still while one is open (the lock is on `<html>`, since the
-  root clips overflow-x and a lock on `<body>` never reaches the viewport),
-  and a scroll that reaches the end of the body does not carry on to it.
+- **Investment page:** laid out like a rental investment dashboard, for a
+  landlord rather than an analyst, and kept short: a figure appears once,
+  and no term needs a course to read. The opening (bare, like any page's) has
+  the two answers side by side (`.duo`, stacked on a phone), cash flow and
+  profit before tax (the page has no tax in it), and under a hairline four
+  key figures two across (`.kpis`) in pairs that share a row: rental income
+  and costs, gross and net yield. From 960px it sits in two columns like
+  Home and Tax, the opening at the top of the left one rather than a band
+  across both: a full-width opening over two columns of cards read as one
+  column turning into two. Each figure's explanation is behind its "i". Then
+  the cards: income and costs month by month, the income statement, costs by
+  kind, cash flow by year, value and return (the value against the loan, four
+  key figures, and under a hairline, `.since`, the return since the purchase
+  as rows that add up), and the form last.
+- **Filled in or worked out:** on a form that works figures out, what the
+  person fills in is a field and what the app works out from it sits apart,
+  under the fields, in a `.computed` box: `--tray` ground, a small uppercase
+  caption ("Worked out"), key-value rows whose values are `<output>`s and
+  change as they type. A worked-out figure is never a field, and a filled-in
+  one is never in the box. Where a key figure on the page comes from
+  something filled in (the loan's balance), a `.note` under its value says
+  from what. The loan form groups its payments under a `.group-head` (a
+  hairline and a heading inside the card) with a segmented choice of the two
+  ways to fill them in; month by month is a `.loan-months` grid of the month
+  and two fields, interest and repayment.
+- **Investment charts:** income and costs (`.mc`): a pair of bars per month,
+  rent `--bar-rent` and costs `--bar-cost`, on one scale; each month is a
+  button, and pointing at or focusing one says it in words under the chart
+  (otherwise the year's totals). Costs by kind (`.kinds`): one `--bar-cost` bar
+  per category under its name and amount, the largest first and full width.
+  Cash flow by year: `--bar-net` columns on a zero line, rounded at the end
+  away from zero, the year and its amount under each column and the year
+  looked at in bold. Value and loan: one bar split into the owner's equity
+  (`--bar-net`) and the loan (`--bar-quiet`) with a legend carrying the
+  amounts, over four key figures. Every bar is `aria-hidden`; the text beside
+  it, or the month buttons' names, say the same.
 - **Key-value rows** (`.kv`): the label on the left, never narrower than its
   longest word; the value on the right, right-aligned, and a long one (a
   description) wraps under itself.
@@ -282,6 +322,11 @@ the rest follow the light mapping.
   `1–28` keep the en dash.
 - Labels in sentence case, never tracked capitals.
 - English, Swedish and Finnish change together (`lib/i18n/`).
+- **Explanations live behind the "i", always.** The page itself carries
+  figures, labels and at most one short sentence per card (a one-line answer
+  such as "1 234 € was left on your account"). Anything longer, why a figure is
+  what it is, how it was worked out, what to do about it, goes in an `Info`
+  popover beside the heading, row or label it explains.
 
 ## Accessibility
 
@@ -306,6 +351,40 @@ the rest follow the light mapping.
 - **2026-12:** The monthly chart can be tapped: a month's bars show its rent
   and costs in the legend, which otherwise shows the whole year's. The bars had
   only a hover title, which a phone never shows.
+- **2026-12:** The loan form's "Worked out" box shows only when the
+  payments are filled in month by month, where it sums the months; paid the
+  same every month, there is nothing to sum, and the statement has the
+  year's payments.
+- **2026-12:** The investment page cut down: the opening keeps four key
+  figures, the statement loses the net operating income and the financing
+  row, and the "more key figures" and "since the purchase" cards are gone.
+  The return since the purchase now closes the value card, in rows that add
+  up (`.since`).
+- **2026-12:** What is filled in and what is worked out are kept apart on the
+  investment page's form: a `.computed` box under the fields, a `.note`
+  under a key figure that comes from a figure filled in, a `.group-head` for
+  the loan's payments and a `.loan-months` grid for filling them in month by
+  month.
+- **2026-11:** The investment page counts before tax: the opening is cash
+  flow and profit before tax, the statement ends in the loan payments and the
+  cash flow, and a card of four more key figures follows it.
+- **2026-11:** Fields side by side line up even when a label beside them wraps
+  (`.cols.fields`); the investment page's loan fields and the sale page's
+  purchase and sale fields stood out of line on a narrow phone.
+- **2026-11:** The investment page redone as a dashboard: key figures first
+  (cash flow, profit, income, costs, net operating income, yields,
+  occupancy), then income and costs by month, the income statement, costs by
+  kind, cash flow by year, and value and loan. The money-in-and-out bars, the
+  month-by-month account line and the profit/cash switch are gone.
+- **2026-11:** Explanations live behind the "i", always: a card shows figures
+  and at most one short sentence. The investment page's tax note, month
+  introduction, ratio introduction and value sentence moved into popovers.
+- **2026-11:** The investment page's charts: money in against money out with
+  the loan repayment hollow, the account month by month, the years one series
+  at a time, the value split into equity and loan and the loan by year, and a
+  two-figure opening for the profit and what was left on the account. Two grey chart
+  tokens, `--bar-net` for a result
+  and `--bar-quiet` for the loan, since neither is a status colour.
 - **2026-11:** The year picker opens its own list instead of the native one,
   which on an iPhone would not open again on a tap straight after closing.
 - **2026-11:** A date field on an iPhone shows its date on the left and on the

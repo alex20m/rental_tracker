@@ -152,6 +152,47 @@ export interface Ledger {
   costs: CostEntry[];
 }
 
+/**
+ * The owner's own loan's balance at the end of one year, as they entered it
+ * from the bank's annual statement. Never worked out from the payments.
+ * Personal: no other owner sees it, and the amount is the owner's own.
+ */
+export interface LoanYear {
+  year: number;
+  balance: number; // EUR left on the loan on 31 December
+}
+
+/** One month of the owner's own loan, entered as the bank charged it. Personal, like LoanYear. */
+export interface LoanMonth {
+  month: string; // YYYY-MM
+  interest: number; // EUR
+  amortization: number; // EUR repaid
+}
+
+/** A year of the owner's loan as saved: its balance, and its months (by number) when they are entered too. */
+export interface LoanYearSave {
+  balance: number | null;
+  months?: { month: number; interest: number; amortization: number }[];
+}
+
+/**
+ * How the owner enters what they pay the bank: the same amount every month,
+ * interest and repayment together, or the interest and the repayment of each
+ * month apart.
+ */
+export type LoanMode = 'monthly' | 'split';
+
+/** What the owner tells about their own investment besides the ledger: all optional, all their own part. */
+export interface InvestmentDetails {
+  loanAmount: number; // EUR borrowed for the purchase; 0 = not given
+  marketValue: number; // EUR the owner's part is worth now, as they estimate it; 0 = not given
+  /** EUR of the housing company's loan on the owner's part at the purchase (yhtiölainaosuus); with the price, the debt-free price. */
+  debtShare: number;
+  loanMode: LoanMode;
+  /** EUR a month to the bank, interest and repayment together, when the loan is paid the same every month; 0 = not given. */
+  monthlyPayment: number;
+}
+
 /** A ledger with what the sale of the apartment is worked out from. */
 export interface SaleLedger extends Ledger {
   acquisitionCosts: AcquisitionCost[];
@@ -198,6 +239,12 @@ export interface ApartmentView extends Ledger {
   mySale: SaleDetails | null;
   /** The viewer keeps a photo of their purchase (the deed of sale), whether or not a purchase is entered. */
   myPurchaseHasPhoto: boolean;
+  /** The viewer's own loan and estimated value, or null while they have entered neither. */
+  myInvestment: InvestmentDetails | null;
+  /** The viewer's own loan's balances, year by year, oldest first. */
+  myLoanYears: LoanYear[];
+  /** The viewer's own loan's months, entered one by one, oldest first. */
+  myLoanMonths: LoanMonth[];
   /** The viewer's own ownership share, in percent. */
   mySharePct: number;
 }
@@ -265,4 +312,10 @@ export const CATEGORIES: Record<CostCategory, { label: string; fi: string; treat
   other: { label: 'Other deductible', fi: 'Muut vähennyskelpoiset menot', treatment: 'expense', shared: false },
 };
 
-export const COST_CATEGORIES = Object.keys(CATEGORIES) as CostCategory[];
+/**
+ * The categories a cost can be logged under. Loan interest is not one any more:
+ * it is the owner's own, entered with their loan on the investment page. A cost
+ * logged as interest before then stays readable (CATEGORIES still names it),
+ * but no estimate counts it.
+ */
+export const COST_CATEGORIES: CostCategory[] = (Object.keys(CATEGORIES) as CostCategory[]).filter((c) => c !== 'loan_interest');

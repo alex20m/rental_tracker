@@ -197,13 +197,17 @@ describe('a furnished flat', () => {
 describe('rent below the usual', () => {
   const rented = [paid('2025-01', 1000)];
 
-  it('refuses loan interest altogether', () => {
-    const l = ledger({ belowMarketRent: true }, [cost({ category: 'loan_interest', date: '2025-03-01', amount: 500 })], rented);
-    const t = computeTax(l, 2025, today);
-    expect(t.deductibleCosts).toBe(0);
-    expect(t.nonDeductibleCosts).toBe(500);
-    expect(deductionOf({ category: 'loan_interest', amount: 500 }, l.settings)).toBe('none');
-    expect(deductionOf({ category: 'loan_interest', amount: 500 }, defaultSettings)).toBe('interest');
+  it('leaves out a loan interest logged as a cost before, whatever the rent: interest belongs to the loan now', () => {
+    // The loan's interest is the owner's own, entered with their loan; tests/investment.test.ts holds that it is
+    // not deductible either when the rent is below the usual rent.
+    for (const belowMarketRent of [true, false]) {
+      const l = ledger({ belowMarketRent }, [cost({ category: 'loan_interest', date: '2025-03-01', amount: 500 })], rented);
+      const t = computeTax(l, 2025, today);
+      expect(t.deductibleCosts).toBe(0);
+      expect(t.nonDeductibleCosts).toBe(0);
+      expect(t.lines).toEqual([]);
+      expect(deductionOf({ category: 'loan_interest', amount: 500 }, l.settings)).toBe('none');
+    }
   });
 
   it('deducts costs only up to the rent, and never makes a loss', () => {
@@ -245,7 +249,7 @@ describe('rent below the usual', () => {
 describe('a home that is only partly let', () => {
   const costs = [
     cost({ category: 'maintenance_charge', date: '2025-02-01', amount: 1000 }),
-    cost({ category: 'loan_interest', date: '2025-02-01', amount: 400 }),
+    cost({ category: 'insurance', date: '2025-02-01', amount: 400 }),
     cost({ category: 'brokerage', date: '2025-02-01', amount: 100 }),
     cost({ category: 'repairs', date: '2025-02-01', amount: 200 }),
   ];
@@ -255,7 +259,7 @@ describe('a home that is only partly let', () => {
     expect(t.lines.map((l) => [l.category, l.amount])).toEqual([
       ['maintenance_charge', 500],
       ['repairs', 200],
-      ['loan_interest', 200],
+      ['insurance', 200],
       ['brokerage', 100],
     ]);
     expect(t.deductibleCosts).toBe(1000);

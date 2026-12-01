@@ -52,7 +52,6 @@ describe('form 7H, a flat in a housing company', () => {
       repairs: 120,
       // insurance 96 + travel 27 + furniture up to the limit 150 + improvement's tenth 300 + furniture's quarter 500
       other: 1073,
-      interest: 400,
     });
     expect(f.otherParts).toEqual([
       { kind: 'category', category: 'furniture', amount: 150 },
@@ -63,16 +62,17 @@ describe('form 7H, a flat in a housing company', () => {
     ]);
   });
 
-  it('leaves the loan interest off the form, to be declared as interest on debts', () => {
+  it('puts a loan interest logged as a cost before on no row: interest is the bank’s to report', () => {
     const f = figures(flat, '7H');
-    // 1 000 − 340 − 80 − 120 − 1 073, and the 400 of interest comes off after that.
+    // 1 000 − 340 − 80 − 120 − 1 073; the 400 € logged as interest is nowhere.
+    expect(f.otherParts.some((p) => p.kind === 'category' && p.category === 'loan_interest')).toBe(false);
     expect(f.netBeforeInterest).toBe(-613);
     expect(f.depreciation).toBe(0);
   });
 
   it('is the owner’s share of every row', () => {
     const f = figures(flat, '7H', 25);
-    expect([f.gross, f.maintenanceAndWater, f.financing, f.repairs, f.other, f.interest]).toEqual([250, 85, 20, 30, 268.25, 100]);
+    expect([f.gross, f.maintenanceAndWater, f.financing, f.repairs, f.other]).toEqual([250, 85, 20, 30, 268.25]);
   });
 
   it('puts a financing charge the company funds nowhere on the form', () => {
@@ -116,7 +116,8 @@ describe('form 7K, a property of one’s own', () => {
 
   it('puts repairs in 3.1, the other costs in 3.2 and the year’s depreciation in 3.3', () => {
     const f = figures(house, '7K');
-    expect(f).toMatchObject({ form: '7K', gross: 12000, repairs: 500, other: 500, maintenanceAndWater: 0, financing: 0, interest: 900 });
+    // The 900 € once logged as loan interest is on no row.
+    expect(f).toMatchObject({ form: '7K', gross: 12000, repairs: 500, other: 500, maintenanceAndWater: 0, financing: 0 });
     // The building: (80 000 left + 20 000 improvement) × 4 %, and the sofa’s quarter.
     expect(f.depreciation).toBe(4500);
     // Before interest: 12 000 − 500 − 500 − 4 500
