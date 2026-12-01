@@ -263,6 +263,11 @@ test.describe('the apartment as your investment', () => {
     await expect(form(page).getByRole('radio', { name: 'Same every month' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByLabel(MONTHLY)).toHaveValue('500');
     await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('74000');
+    // The company's loan share says what it is for, beside its field.
+    const share = await openInfo(page, form(page).getByRole('button', { name: 'About the share of the company’s loan' }));
+    await expect(share).toContainText('it makes the debt-free price, which the gross and net yield are counted on');
+    await expect(share).toContainText('It changes nothing else: not the profit, the cash flow, your loan or the tax.');
+    await page.keyboard.press('Escape');
     // Paid the same every month, there is nothing to work out in the form: the statement has the year's payments.
     await expect(form(page).getByRole('group', { name: 'Worked out' })).toHaveCount(0);
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();

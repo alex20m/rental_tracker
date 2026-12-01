@@ -653,10 +653,12 @@ export const en = {
   'costs.interestMoved': 'Interest belongs to the loan',
   // — investment —
   'inv.debtShare': 'Share of the company’s loan at purchase (€)',
+  'inv.debtShareAbout': 'the share of the company’s loan',
+  'inv.debtShareInfo': 'Your part of the housing company’s loan on the flat when you bought it (yhtiölainaosuus), from the deed of sale or the broker’s listing. With the price it makes the debt-free price, which the gross and net yield are counted on, as brokers count them; without it, they are counted on the price alone. It changes nothing else: not the profit, the cash flow, your loan or the tax.',
   'inv.balance': 'Loan left 31.12.{year} (€)',
   'inv.details': 'Your loan and value',
   'inv.detailsAbout': 'your loan and value',
-  'inv.detailsInfo': 'Only you see these, and they are your own part. Everything is optional. The share of the housing company’s loan at the purchase is in the deed of sale or the broker’s listing; with the price it gives the debt-free price the yields are counted on. The loan payments are filled in one of two ways: the same amount every month, interest and repayment together, or the interest and the repayment of each month apart, as on the bank’s statements, which the app adds up for the year in the box marked “Worked out”. The balance on 31 December is from the bank’s annual statement: the app never works it out. The year’s figures are for the year chosen at the top.',
+  'inv.detailsInfo': 'Only you see these, and they are your own part. Everything is optional. The loan payments are filled in one of two ways: the same amount every month, interest and repayment together, or the interest and the repayment of each month apart, as on the bank’s statements, which the app adds up for the year in the box marked “Worked out”. The balance on 31 December is from the bank’s annual statement: the app never works it out. The year’s figures are for the year chosen at the top.',
   'inv.loanAmount': 'Loan at the purchase (€)',
   'inv.marketValue': 'Estimated value now (€)',
   'inv.row.balance': 'Loan left 31.12.{year}, filled in',

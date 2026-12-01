@@ -651,10 +651,12 @@ export const sv: Record<MessageKey, string> = {
   'costs.interestMoved': 'Räntor hör till lånet',
   // — investment —
   'inv.debtShare': 'Andel av bolagslån vid köpet (€)',
+  'inv.debtShareAbout': 'andelen av bolagslånet',
+  'inv.debtShareInfo': 'Din del av bostadsbolagets lån på lägenheten när du köpte den (yhtiölainaosuus), från köpebrevet eller mäklarens beskrivning. Med priset blir den det skuldfria pris som brutto- och nettoavkastningen räknas på, som mäklare räknar; utan den räknas de bara på priset. Den ändrar inget annat: inte vinsten, kassaflödet, ditt lån eller skatten.',
   'inv.balance': 'Lånesaldo 31.12.{year} (€)',
   'inv.details': 'Ditt lån och marknadsvärde',
   'inv.detailsAbout': 'ditt lån och marknadsvärde',
-  'inv.detailsInfo': 'Bara du ser dessa, och de gäller din egen del. Allt är valfritt. Andelen av bolagets lån vid köpet står i köpebrevet eller mäklarens beskrivning; med priset ger den det skuldfria pris som avkastningen räknas på. Lånebetalningarna fylls i på ett av två sätt: samma belopp varje månad, ränta och amortering tillsammans, eller räntan och amorteringen för varje månad skilt, som på bankens kontoutdrag, och då räknar appen ihop året i rutan ”Uträknat”. Lånesaldot 31.12 står i bankens årsbesked: appen räknar aldrig ut det. Årets uppgifter gäller året som är valt uppe.',
+  'inv.detailsInfo': 'Bara du ser dessa, och de gäller din egen del. Allt är valfritt. Lånebetalningarna fylls i på ett av två sätt: samma belopp varje månad, ränta och amortering tillsammans, eller räntan och amorteringen för varje månad skilt, som på bankens kontoutdrag, och då räknar appen ihop året i rutan ”Uträknat”. Lånesaldot 31.12 står i bankens årsbesked: appen räknar aldrig ut det. Årets uppgifter gäller året som är valt uppe.',
   'inv.loanAmount': 'Lån vid köpet (€)',
   'inv.marketValue': 'Uppskattat värde nu (€)',
   'inv.row.balance': 'Lånesaldo 31.12.{year}, ifyllt',

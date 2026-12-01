@@ -8,7 +8,7 @@ import { eur, pct, round2 } from '@/lib/domain/tax';
 import { eurWhole, monthsShort, monthTitle } from '@/lib/ui/format';
 import { columnChart, shareOfLargest } from '@/lib/ui/charts';
 import { useI18n } from '@/components/I18nProvider';
-import { ErrorNote, Heading, Info, Money, Segmented } from '@/components/ui';
+import { ErrorNote, Heading, Info, Label, Money, Segmented } from '@/components/ui';
 
 type Props = { apt: ApartmentView; year: number; onChanged: () => Promise<void> };
 
@@ -390,9 +390,11 @@ function LoanForm({ apt, year, onChanged }: Props) {
   const amount = (value: string, set: (v: string) => void, props: { id?: string; 'aria-label'?: string }) => (
     <input {...props} type="number" inputMode="decimal" min="0" step="0.01" value={value} onChange={(e) => set(e.target.value)} />
   );
-  const field = (id: string, label: string, value: string, set: (v: string) => void) => (
+  const field = (id: string, label: string, value: string, set: (v: string) => void, info?: ReactNode) => (
     <div>
-      <label htmlFor={id}>{label}</label>
+      <Label htmlFor={id} info={info}>
+        {label}
+      </Label>
       {amount(value, set, { id })}
     </div>
   );
@@ -410,7 +412,13 @@ function LoanForm({ apt, year, onChanged }: Props) {
       </Heading>
       <div className="cols fields">
         {field('inv-loan', t('inv.loanAmount'), loanAmount, setLoanAmount)}
-        {field('inv-debt-share', t('inv.debtShare'), debtShare, setDebtShare)}
+        {field(
+          'inv-debt-share',
+          t('inv.debtShare'),
+          debtShare,
+          setDebtShare,
+          <Info about={t('inv.debtShareAbout')}>{t('inv.debtShareInfo')}</Info>,
+        )}
       </div>
       <div className="cols fields">
         {field('inv-value', t('inv.marketValue'), marketValue, setMarketValue)}
