@@ -1,5 +1,5 @@
 import { computeTax, ownerShare, round2 } from './tax';
-import { latestBalance, loanYear, monthsOwned, monthsPaid, type LoanInput } from './loan';
+import { latestBalance, loanYear, monthsOwned, type LoanInput } from './loan';
 import { CATEGORIES, type ApartmentView, type CostCategory, type CostEntry } from './types';
 
 /**
@@ -34,14 +34,8 @@ export type InvestmentLedger = Pick<
 export interface InvestmentFlows {
   /** The rent received. */
   rentIncome: number;
-  /** Every cost paid, except improvements and furniture: the operating costs and the financing charges. */
+  /** Every cost paid, except improvements and furniture: the financing charges included. */
   runningCosts: number;
-  /** What running the apartment cost: every cost but the financing charges, improvements and furniture. */
-  operatingCosts: number;
-  /** The housing company's financing charges: the flat's part of the company's loan. */
-  financingCosts: number;
-  /** The rent less the operating costs: what the apartment earns before its financing, renovations and tax. */
-  netOperatingIncome: number;
   /** Basic improvements and furniture, in full in the year paid. */
   investments: number;
   /** The rent less every cost, before the owner's loan and before tax. */
@@ -61,15 +55,13 @@ export interface InvestmentYear extends InvestmentFlows {
   loanMonths: number;
   /** The loan left at the end of the year as entered for it; null when none was. */
   loanBalance: number | null;
-  /** The months logged as paid out of the months logged, in percent; null with none logged. */
-  occupancy: number | null;
   /** The months of the year logged at all: paid, vacant or unpaid. */
   monthsLogged: number;
   /** The maintenance charges paid in the year (hoitovastike), the one cost the brokers' net yield takes off. */
   maintenanceCharges: number;
 }
 
-/** Key figures; percentages to a tenth, the coverage to a hundredth; null when a figure they need is missing or nothing. */
+/** Key figures, in percent to a tenth; null when a figure they need is missing or nothing. */
 export interface InvestmentRatios {
   /**
    * As Finnish brokers count it: a year's rent against the debt-free price
@@ -84,18 +76,14 @@ export interface InvestmentRatios {
    * is already in the debt-free price. Nor is the owner's own loan.
    */
   netYield: number | null;
-  /** Cash-on-cash: the year's cash flow against the owner's own money in it. */
+  /**
+   * Cash-on-cash: the year's cash flow against the owner's own money in it.
+   * Both are after the loan, so they compare; the profit before the loan would
+   * belong against the whole price, which the yields already are.
+   */
   cashOnCash: number | null;
   /** The loan against the estimated value. */
   loanToValue: number | null;
-  /** Debt service coverage: the net operating income against the loan payments, as a multiple. */
-  debtCoverage: number | null;
-  /** The operating costs against the rent. */
-  expenseRatio: number | null;
-  /** The estimated value against the purchase price, as a change. */
-  valueChange: number | null;
-  /** The year's cash flow a month, over the months the owner had the flat in it. */
-  cashFlowMonthly: number | null;
 }
 
 export interface InvestmentSummary {
@@ -122,11 +110,11 @@ export interface InvestmentSummary {
   loanNowFrom: number | null;
   /** The owner's estimate of what their part is worth; null when not given. */
   marketValue: number | null;
-  /** The estimate less the purchase price. */
-  valueChange: number | null;
   /** The estimate less what is owed. */
   equityNow: number | null;
-  /** Before tax: the cash flow of every year, and the equity now less the own money put in. */
+  /** The equity now less the own money put in: the value's growth and the loan repaid. */
+  equityGain: number | null;
+  /** Before tax: the cash flow of every year, and the equity gained. */
   totalReturn: number | null;
   ratios: InvestmentRatios;
 }
@@ -134,9 +122,6 @@ export interface InvestmentSummary {
 const FLOWS: (keyof InvestmentFlows)[] = [
   'rentIncome',
   'runningCosts',
-  'operatingCosts',
-  'financingCosts',
-  'netOperatingIncome',
   'investments',
   'profitBeforeTax',
   'loanPayments',
@@ -158,11 +143,10 @@ const letPart = (ledger: InvestmentLedger, c: CostEntry) =>
  */
 const isCost = (c: CostEntry) => c.category !== 'loan_interest';
 
-/** Which of the three a cost is: running the flat, the housing company's loan, or improving and furnishing it. */
-function kindOf(c: CostEntry): 'operating' | 'financing' | 'investment' {
+/** Whether a cost improves or furnishes the flat, rather than running it. */
+function isInvestment(c: CostEntry): boolean {
   const { treatment } = CATEGORIES[c.category];
-  if (treatment === 'improvement' || treatment === 'furniture') return 'investment';
-  return treatment === 'financing' ? 'financing' : 'operating';
+  return treatment === 'improvement' || treatment === 'furniture';
 }
 
 /**
@@ -171,20 +155,13 @@ function kindOf(c: CostEntry): 'operating' | 'financing' | 'investment' {
  * share is taken, so a month's running total and the year's agree to the cent.
  */
 function costsPaid(ledger: InvestmentLedger, year: number, through = 12) {
-  const sums = { operating: 0, financing: 0, investment: 0 };
+  const sums = { running: 0, investment: 0 };
   for (const c of ledger.costs) {
     if (!isCost(c) || yearOf(c.date) !== year || Number(c.date.slice(5, 7)) > through) continue;
-    sums[kindOf(c)] += letPart(ledger, c);
+    sums[isInvestment(c) ? 'investment' : 'running'] += letPart(ledger, c);
   }
   const part = (n: number) => round2((round2(n) * ledger.mySharePct) / 100);
-  const operatingCosts = part(sums.operating);
-  const financingCosts = part(sums.financing);
-  return {
-    operatingCosts,
-    financingCosts,
-    runningCosts: round2(operatingCosts + financingCosts),
-    investmentCosts: part(sums.investment),
-  };
+  return { runningCosts: part(sums.running), investmentCosts: part(sums.investment) };
 }
 
 /** The owner's part of the maintenance charges paid in the year, by the let share as in the tax. */
@@ -234,7 +211,7 @@ export const loanMonthsOf = (ledger: InvestmentLedger, year: number, today: Date
 export function investmentYear(ledger: InvestmentLedger, year: number, today: Date = new Date()): InvestmentYear {
   const whole = computeTax(ledger, year, today);
   const rentIncome = ownerShare(whole, ledger.mySharePct).rentIncome;
-  const { runningCosts, operatingCosts, financingCosts, investmentCosts } = costsPaid(ledger, year);
+  const { runningCosts, investmentCosts } = costsPaid(ledger, year);
   const logged = whole.paidMonths + whole.vacantMonths + whole.unpaidMonths;
   const loan = loanYear(loanOf(ledger), year, today);
 
@@ -243,9 +220,6 @@ export function investmentYear(ledger: InvestmentLedger, year: number, today: Da
     year,
     rentIncome,
     runningCosts,
-    operatingCosts,
-    financingCosts,
-    netOperatingIncome: round2(rentIncome - operatingCosts),
     investments: investmentCosts,
     profitBeforeTax,
     loanPayments: loan.payments,
@@ -254,7 +228,6 @@ export function investmentYear(ledger: InvestmentLedger, year: number, today: Da
     loanAmortization: loan.amortization,
     loanMonths: loan.months,
     loanBalance: loan.balance,
-    occupancy: logged ? Math.round((whole.paidMonths / logged) * 100) : null,
     monthsLogged: logged,
     maintenanceCharges: maintenanceOf(ledger, year),
   };
@@ -296,7 +269,7 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
   const latest = latestBalance(loanOf(ledger), year);
   const owed = latest?.balance ?? loanAmount;
   const equityNow = marketValue === null ? null : round2(marketValue - owed);
-  const months = monthsPaid(date, year, today);
+  const equityGain = equityNow === null ? null : round2(equityNow - equityInvested);
 
   return {
     year: current,
@@ -311,9 +284,9 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
     loanNow: owed,
     loanNowFrom: latest?.year ?? null,
     marketValue,
-    valueChange: marketValue === null ? null : round2(marketValue - price),
     equityNow,
-    totalReturn: equityNow === null ? null : round2(totals.cashFlow + equityNow - equityInvested),
+    equityGain,
+    totalReturn: equityGain === null ? null : round2(totals.cashFlow + equityGain),
     ratios: {
       grossYield: current.monthsLogged ? ratio(yearly(current.rentIncome), debtFreePrice) : null,
       netYield: current.monthsLogged
@@ -321,10 +294,6 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
         : null,
       cashOnCash: ratio(current.cashFlow, equityInvested),
       loanToValue: marketValue === null ? null : ratio(owed, marketValue),
-      debtCoverage: current.loanPayments > 0 ? Math.round((current.netOperatingIncome / current.loanPayments) * 100) / 100 : null,
-      expenseRatio: ratio(current.operatingCosts, current.rentIncome),
-      valueChange: marketValue === null ? null : ratio(marketValue - price, price),
-      cashFlowMonthly: months ? round2(current.cashFlow / months) : null,
     },
   };
 }

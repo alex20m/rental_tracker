@@ -362,6 +362,7 @@ a.btn.primary { color: var(--brand-ink); }
 .kpi .l { display: flex; align-items: center; gap: var(--space-3xs); min-height: 24px; font-size: var(--text-sm); color: var(--muted); }
 .kpi .l .info { margin-block: calc(-1 * var(--space-2xs)); }
 .kpi .v { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.1; font-weight: 700; letter-spacing: var(--tracking-display); font-variant-numeric: proportional-nums; }
+.since { margin-top: var(--space-md); border-top: 1px solid var(--line); }
 .kpi .note { margin-top: var(--space-3xs); font-size: var(--text-xs); color: var(--muted); }
 .group-head { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--line); font-size: var(--text-md); font-weight: 600; }
 .group-head + .seg { margin-top: var(--space-sm); }

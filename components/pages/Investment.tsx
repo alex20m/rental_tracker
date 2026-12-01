@@ -22,12 +22,12 @@ const monthKey = (year: number, m: number) => `${year}-${String(m).padStart(2, '
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * The apartment as the viewer's investment, laid out the way rental
- * investment dashboards are: the key figures first (cash flow and profit,
- * then rent, costs, net operating income, yields and occupancy), then the
- * year's money month by month, the income statement, the costs by kind, the
- * cash flow by year and the value against the loan; the full account since
- * the purchase and the form come last. Every explanation is behind an "i".
+ * The apartment as the viewer's investment, kept to what a landlord asks:
+ * what was left on the account and what it earned (with the rent, the costs
+ * and the two yields brokers quote), the year month by month and as a short
+ * statement, where the costs went, the cash flow by year, and what the flat is
+ * worth against the loan with the return since the purchase; the form last.
+ * Every explanation is behind an "i".
  * All of it is the viewer's own part and before tax; the loan and the value
  * they enter here are theirs alone. What they pay the bank comes off the cash
  * flow, interest and repayment together, and is never split or worked out.
@@ -45,7 +45,6 @@ export default function Investment({ apt, year, onChanged }: Props) {
   const cashYears = columnChart(s.years.map((r) => r.cashFlow));
   const names = monthsShort(lang);
   const ratio = (n: number | null) => (n === null ? '—' : pct(n));
-  const times = (n: number | null) => (n === null ? '—' : `${new Intl.NumberFormat('fi-FI').format(n)} ×`);
 
   /** A key figure: its name with its explanation behind an "i", its value, and where the value comes from when it matters. */
   const kpi = (label: string, info: string, value: ReactNode, note?: string) => (
@@ -97,8 +96,6 @@ export default function Investment({ apt, year, onChanged }: Props) {
           {kpi(t('inv.kpi.costs'), t('inv.kpi.costsInfo'), eurWhole(costs))}
           {kpi(t('inv.kpi.gross'), t('inv.kpi.grossInfo'), ratio(s.ratios.grossYield))}
           {kpi(t('inv.kpi.net'), t('inv.kpi.netInfo'), ratio(s.ratios.netYield))}
-          {kpi(t('inv.kpi.noi'), t('inv.kpi.noiInfo'), eurWhole(y.netOperatingIncome))}
-          {kpi(t('inv.kpi.occupancy'), t('inv.kpi.occupancyInfo'), y.occupancy === null ? '—' : `${y.occupancy} %`)}
         </div>
       </section>
 
@@ -154,19 +151,9 @@ export default function Investment({ apt, year, onChanged }: Props) {
           <span className="num">{eur(y.rentIncome)}</span>
         </div>
         <div className="kv">
-          <span>{t('inv.row.operating')}</span>
-          <span className="num">{eur(-y.operatingCosts)}</span>
+          <span>{t('inv.row.running')}</span>
+          <span className="num">{eur(-y.runningCosts)}</span>
         </div>
-        <div className="kv sum">
-          <span>{t('inv.kpi.noi')}</span>
-          <span className="num">{eur(y.netOperatingIncome)}</span>
-        </div>
-        {y.financingCosts !== 0 && (
-          <div className="kv">
-            <span>{t('inv.row.financing')}</span>
-            <span className="num">{eur(-y.financingCosts)}</span>
-          </div>
-        )}
         {y.investments !== 0 && (
           <div className="kv">
             <span>{t('inv.row.investments')}</span>
@@ -206,20 +193,6 @@ export default function Investment({ apt, year, onChanged }: Props) {
             <span className="num">{eur(y.loanBalance)}</span>
           </div>
         )}
-      </section>
-
-      <section className="panel" aria-label={t('inv.more', { year })}>
-        <Heading>{t('inv.more', { year })}</Heading>
-        <div className="kpis in-panel">
-          {kpi(
-            t('inv.kpi.monthlyCash'),
-            t('inv.kpi.monthlyCashInfo'),
-            s.ratios.cashFlowMonthly === null ? '—' : eurWhole(s.ratios.cashFlowMonthly),
-          )}
-          {kpi(t('inv.kpi.dscr'), t('inv.kpi.dscrInfo'), times(s.ratios.debtCoverage))}
-          {kpi(t('inv.kpi.expense'), t('inv.kpi.expenseInfo'), ratio(s.ratios.expenseRatio))}
-          {kpi(t('inv.kpi.growth'), t('inv.kpi.growthInfo'), ratio(s.ratios.valueChange))}
-        </div>
       </section>
 
       <section className="panel" aria-label={t('inv.kinds', { year })}>
@@ -306,61 +279,29 @@ export default function Investment({ apt, year, onChanged }: Props) {
           {kpi(t('inv.kpi.ltv'), t('inv.kpi.ltvInfo'), ratio(s.ratios.loanToValue))}
           {kpi(t('inv.kpi.coc'), t('inv.kpi.cocInfo'), ratio(s.ratios.cashOnCash))}
         </div>
-      </section>
-
-      <section className="panel" aria-label={t('inv.since')}>
-        <Heading info={<Info about={t('inv.since')}>{t('inv.sinceInfo', { year })}</Info>}>{t('inv.since')}</Heading>
-        {s.debtFreePrice !== s.purchasePrice && (
-          <div className="kv">
-            <span>
-              {t('inv.row.debtFreePrice')}
-              <Info about={t('inv.row.debtFreePrice')}>{t('inv.row.debtFreePriceInfo')}</Info>
-            </span>
-            <span className="num">{eur(s.debtFreePrice)}</span>
-          </div>
-        )}
-        <div className="kv">
-          <span>{t('inv.row.invested')}</span>
-          <span className="num">{eur(s.invested)}</span>
-        </div>
-        {s.loanAmount > 0 && (
-          <>
+        {s.totalReturn !== null && s.years.length > 0 && (
+          <div className="since">
             <div className="kv">
-              <span>{t('inv.row.loanAmount')}</span>
-              <span className="num">{eur(-s.loanAmount)}</span>
+              <span>{t('inv.row.cashSince', { from: s.years[0]!.year })}</span>
+              <span className="num">{eur(s.totals.cashFlow)}</span>
             </div>
-            <div className="kv sum">
-              <span>{t('inv.row.equityInvested')}</span>
-              <span className="num">{eur(s.equityInvested)}</span>
-            </div>
-          </>
-        )}
-        <div className="kv">
-          <span>{t('inv.row.profitTotal')}</span>
-          <span className="num">{eur(s.totals.profitBeforeTax)}</span>
-        </div>
-        <div className="kv">
-          <span>{t('inv.row.paymentsTotal')}</span>
-          <span className="num">{eur(-s.totals.loanPayments)}</span>
-        </div>
-        <div className="kv">
-          <span>{t('inv.row.cashTotal')}</span>
-          <span className="num">{eur(s.totals.cashFlow)}</span>
-        </div>
-        {s.marketValue !== null && (
-          <>
             <div className="kv">
-              <span>{t('inv.row.valueChange')}</span>
-              <span className="num">{eur(s.valueChange!)}</span>
+              <span>
+                {t('inv.row.equityGain')}
+                <Info about={t('inv.row.equityGain')}>
+                  {t('inv.row.equityGainInfo', { now: eur(s.equityNow!), invested: eur(s.equityInvested) })}
+                </Info>
+              </span>
+              <span className="num">{eur(s.equityGain!)}</span>
             </div>
             <div className="kv sum">
               <span>
                 {t('inv.row.totalReturn')}
                 <Info about={t('inv.row.totalReturn')}>{t('inv.totalReturnInfo')}</Info>
               </span>
-              <span className="num">{eur(s.totalReturn!)}</span>
+              <span className="num">{eur(s.totalReturn)}</span>
             </div>
-          </>
+          </div>
         )}
       </section>
 

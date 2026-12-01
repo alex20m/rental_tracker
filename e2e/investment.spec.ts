@@ -60,7 +60,7 @@ const bought = {
 };
 
 test.describe('the apartment as your investment', () => {
-  test('opens on the key figures before tax: cash flow and profit, then income, costs, net operating income, yields and occupancy', async ({ page, api }) => {
+  test('opens on the key figures before tax: cash flow and profit, then income and costs, and the two yields', async ({ page, api }) => {
     api.addApartment({ name: 'Flat' }, bought);
     await openInvestment(page);
 
@@ -75,8 +75,6 @@ test.describe('the apartment as your investment', () => {
       // One month let at 800 €, as a year: 9 600 € against 120 000 € debt-free, and with 1 500 € of transfer tax.
       'Gross yield8 %',
       'Net yield7,9 %',
-      'Net operating income600 €',
-      'Occupancy100 %',
     ]);
     // Income beside costs and gross beside net yield, two across at any width.
     const tops = await hero(page).locator('.kpi').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
@@ -84,8 +82,8 @@ test.describe('the apartment as your investment', () => {
     expect(tops[3]).toBe(tops[2]);
 
     // Every figure explains itself behind an "i", not on the page.
-    const info = await openInfo(page, hero(page).getByRole('button', { name: 'About Net operating income' }));
-    await expect(info).toContainText('before financing charges, renovations, your loan and tax');
+    const info = await openInfo(page, hero(page).getByRole('button', { name: 'About Costs' }));
+    await expect(info).toContainText('renovations included. Not your own loan or the tax.');
     await page.keyboard.press('Escape');
     // The profit says what it leaves out, and why the interest is not counted here.
     const profit = await openInfo(page, hero(page).getByRole('button', { name: 'About Profit before tax' }));
@@ -185,7 +183,6 @@ test.describe('the apartment as your investment', () => {
     await expect(statement.locator('.kv')).toHaveText([
       'Rental income800,00 €',
       'Running costs−200,00 €',
-      'Net operating income600,00 €',
       'Profit before tax600,00 €',
       'Loan payments−6 000,00 €',
       'Cash flow−5 400,00 €',
@@ -194,20 +191,6 @@ test.describe('the apartment as your investment', () => {
     ]);
     const info = await openInfo(page, statement.getByRole('button', { name: 'About Loan payments' }));
     await expect(info).toContainText('the monthly payment times the months, or the interest and repayment you filled in month by month');
-  });
-
-  test('gives more key figures: the cash flow a month, the debt coverage, the running costs’ share and the value growth', async ({ page, api }) => {
-    api.addApartment({ name: 'Flat' }, bought);
-    await openInvestment(page);
-
-    await expect(region(page, 'More key figures 2025').locator('.kpi')).toHaveText([
-      // −5 400 € over the twelve months of 2025.
-      'Cash flow a month−450 €',
-      // 600 € of net operating income against 6 000 € paid to the bank.
-      'Debt service coverage0,1 ×',
-      'Running cost ratio25 %',
-      'Value growth10 %',
-    ]);
   });
 
   test('lists the costs by kind, the largest first, each a bar against the largest', async ({ page, api }) => {
@@ -240,11 +223,11 @@ test.describe('the apartment as your investment', () => {
     await expect(years.locator('.kv')).toHaveText('In all 2024–2025−8 100,00 €');
   });
 
-  test('sets the value against the loan, with what is yours and the returns on your own money', async ({ page, api }) => {
+  test('sets the value against the loan, and closes on the return since the purchase in rows that add up', async ({ page, api }) => {
     api.addApartment({ name: 'Flat' }, bought);
     await openInvestment(page);
 
-    const value = region(page, 'Value and loan');
+    const value = region(page, 'Value and return');
     await expect(value.locator('.legend')).toHaveText('Your equity 36 000,00 €Loan 74 000,00 €');
     expect(await value.locator('.equity i.quiet').evaluate((e) => (e as HTMLElement).style.width)).toBe('67.3%');
     await expect(value.locator('.kpi')).toHaveText([
@@ -255,25 +238,24 @@ test.describe('the apartment as your investment', () => {
       // −5 400 € against 22 000 € of own money.
       'Cash-on-cash return−24,5 %',
     ]);
-  });
-
-  test('keeps the full account since the purchase further down', async ({ page, api }) => {
-    api.addApartment({ name: 'Flat' }, bought);
-    await openInvestment(page);
-
-    const since = region(page, 'Since you bought it');
-    await expect(since.locator('.kv')).toHaveText([
-      'Debt-free price120 000,00 €',
-      'Invested (price and acquisition costs)102 000,00 €',
-      'Loan at the purchase−80 000,00 €',
-      'Your own money put in22 000,00 €',
-      'Profit before tax, in all1 400,00 €',
-      'Loan payments, in all−9 500,00 €',
-      'Cash flow, in all−8 100,00 €',
-      'Change in value10 000,00 €',
-      // −8 100 € of cash flow, and 36 000 € of equity now against 22 000 € put in.
+    // −8 100 € on the account, and 36 000 € of equity now for 22 000 € put in.
+    await expect(value.locator('.since .kv')).toHaveText([
+      'Cash flow since 2024−8 100,00 €',
+      'Growth in your equity14 000,00 €',
       'Total return5 900,00 €',
     ]);
+    const info = await openInfo(page, value.getByRole('button', { name: 'About Growth in your equity' }));
+    await expect(info).toHaveText(
+      'Your equity now, 36 000,00 €, less the money you put in yourself, 22 000,00 €: the change in the flat’s value and the loan you have repaid.',
+    );
+    await page.keyboard.press('Escape');
+    const coc = await openInfo(page, value.getByRole('button', { name: 'About Cash-on-cash return' }));
+    await expect(coc).toContainText('It is counted on the cash flow, not the profit');
+  });
+
+  test('shows the loan and the value as they were saved, and what is worked out from them apart', async ({ page, api }) => {
+    api.addApartment({ name: 'Flat' }, bought);
+    await openInvestment(page);
 
     await expect(page.getByLabel('Loan at the purchase (€)')).toHaveValue('80000');
     await expect(page.getByLabel('Estimated value now (€)')).toHaveValue('110000');
@@ -302,32 +284,27 @@ test.describe('the apartment as your investment', () => {
     await expect(page.getByTestId('profit')).toHaveText('−3 000,00 €');
     await expect(page.getByTestId('profit')).toHaveClass(/neg/);
     // No price and no month logged this year: nothing to divide by.
-    await expect(hero(page).locator('.kpi .v')).toHaveText(['0 €', '3 000 €', '—', '—', '0 €', '—']);
+    await expect(hero(page).locator('.kpi .v')).toHaveText(['0 €', '3 000 €', '—', '—']);
 
     const statement = region(page, 'Income statement 2025');
     await expect(statement).toContainText('Basic improvements and furniture−3 000,00 €');
     await expect(statement).toContainText('Loan payments0,00 €');
-    await expect(statement).not.toContainText('Financing charges');
     await expect(statement).not.toContainText('Loan left');
-
-    // No purchase date: the whole year counts for the cash flow a month. No loan, no rent, no value: dashes.
-    await expect(region(page, 'More key figures 2025').locator('.kpi .v')).toHaveText(['−250 €', '—', '—', '—']);
 
     const years = region(page, 'Cash flow by year');
     await expect(years.locator('.pc-labels li')).toHaveText(['2024500 €', '2025−3 000 €']);
     await expect(years.locator('.pc-col i').nth(1)).toHaveClass(/down/);
 
-    const value = region(page, 'Value and loan');
+    const value = region(page, 'Value and return');
     await expect(value).toContainText('Add the estimated value below to see your equity.');
     await expect(value.locator('.equity')).toHaveCount(0);
     await expect(value.locator('.kpi .v')).toHaveText(['—', '—', '—', '—']);
-    const since = region(page, 'Since you bought it');
-    await expect(since).not.toContainText('Loan at the purchase');
-    await expect(since).not.toContainText('Total return');
+    // No value: no return since the purchase to speak of.
+    await expect(value.locator('.since')).toHaveCount(0);
     await expect(form(page).getByText('Saved', { exact: true })).toHaveCount(0);
   });
 
-  test('keeps the financing charge apart from the running costs, and loan interest logged before out of it all', async ({ page, api }) => {
+  test('counts the financing charge with the running costs, and loan interest logged before not at all', async ({ page, api }) => {
     api.addApartment(
       { name: 'Flat' },
       {
@@ -341,9 +318,7 @@ test.describe('the apartment as your investment', () => {
     await openInvestment(page);
 
     const statement = region(page, 'Income statement 2025');
-    // Net operating income is before the financing charge; the charge comes after it.
-    await expect(statement).toContainText('Net operating income1 000,00 €');
-    await expect(statement).toContainText('Financing charges−150,00 €');
+    await expect(statement.locator('.kv').nth(1)).toHaveText('Running costs−150,00 €');
     await expect(statement).toContainText('Profit before tax850,00 €');
     await expect(region(page, 'Costs by kind 2025').locator('li')).toHaveText(['Financing charge150,00 €']);
   });
@@ -358,7 +333,6 @@ test.describe('the apartment as your investment', () => {
     await expect(region(page, 'Income statement 2025').locator('.kv')).toHaveText([
       'Rental income0,00 €',
       'Running costs0,00 €',
-      'Net operating income0,00 €',
       'Profit before tax0,00 €',
       'Loan payments0,00 €',
       'Cash flow0,00 €',
@@ -417,7 +391,7 @@ test.describe('the apartment as your investment', () => {
     // Paid the same every month, the split is not known, and is not guessed.
     await expect(statement).not.toContainText('of which');
     await expect(statement).toContainText('Loan left 31.12.2025, filled in77 000,50 €');
-    await expect(region(page, 'Value and loan').locator('.kpi').first()).toHaveText('Estimated value120 000 €');
+    await expect(region(page, 'Value and return').locator('.kpi').first()).toHaveText('Estimated value120 000 €');
 
     api.calls.length = 0;
     await page.getByLabel('Estimated value now (€)').fill('125000');
@@ -517,13 +491,13 @@ test.describe('the apartment as your investment', () => {
     await expect(page.getByLabel('Interest November 2025 (€)')).toHaveValue('');
     await expect(region(page, 'Income statement 2025')).toContainText('of which interest−150,00 €');
     // No balance filled in yet: what was borrowed, and said so.
-    await expect(region(page, 'Value and loan').locator('.kpi').nth(1)).toHaveText('Loan50 000 €At the purchase: no balance filled in yet');
+    await expect(region(page, 'Value and return').locator('.kpi').nth(1)).toHaveText('Loan50 000 €At the purchase: no balance filled in yet');
 
     await page.getByLabel('Tax year').selectOption('2026');
     await expect(form(page)).toContainText('No months to fill in for 2026 yet.');
     await expect(form(page).locator('.loan-months')).toHaveCount(0);
     // A balance of zero filled in is a loan paid off, not one missing.
-    await expect(region(page, 'Value and loan').locator('.kpi').nth(1)).toHaveText('Loan0 €Balance 31.12.2026, filled in');
+    await expect(region(page, 'Value and return').locator('.kpi').nth(1)).toHaveText('Loan0 €Balance 31.12.2026, filled in');
   });
 
   test('forgets the loan and the value once every field is emptied', async ({ page, api }) => {
@@ -536,7 +510,7 @@ test.describe('the apartment as your investment', () => {
     );
     await openInvestment(page);
     await expect(page.getByLabel('Estimated value now (€)')).toHaveValue('');
-    const value = region(page, 'Value and loan');
+    const value = region(page, 'Value and return');
     await expect(value.locator('.kpi').nth(1)).toHaveText('Loan79 000 €Balance 31.12.2025, filled in');
 
     for (const label of ['Loan at the purchase (€)', 'Loan left 31.12.2025 (€)']) {
@@ -567,7 +541,7 @@ test.describe('the apartment as your investment', () => {
     await openInvestment(page);
     await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('');
     await expect(region(page, 'Income statement 2025')).not.toContainText('Loan left');
-    await expect(region(page, 'Value and loan').locator('.kpi').nth(1)).toHaveText('Loan50 000 €Balance 31.12.2024, filled in');
+    await expect(region(page, 'Value and return').locator('.kpi').nth(1)).toHaveText('Loan50 000 €Balance 31.12.2024, filled in');
 
     // 2024 is offered only because the loan has a balance for it.
     await page.getByLabel('Tax year').selectOption('2024');

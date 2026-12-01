@@ -228,18 +228,19 @@ column does not also have. Beside a column of cards, the bare summary starts
 - **Chart:** rent and cost bars per month on one baseline; bars grow from it
   on load.
 - **Investment page:** laid out like a rental investment dashboard, for a
-  landlord rather than an analyst. The opening (bare, like any page's) has the
-  two answers side by side (`.duo`, stacked on a phone), cash flow and profit
-  before tax (the page has no tax in it), and under a hairline the key figures two across (`.kpis`) in
-  pairs that share a row: rental income and costs, gross and net yield, net
-  operating income and occupancy. From 960px it sits in two columns like Home
-  and Tax, the opening at the top of the left one rather than a band across
-  both: a full-width opening over two columns of cards read as one column
-  turning into two. Each figure's explanation is
-  behind its "i". Then the cards: income and costs month by month, the income
-  statement, more key figures (four `.kpis` in the card), costs by kind, cash
-  flow by year, value and loan, and the full account since the purchase; the
-  form last.
+  landlord rather than an analyst, and kept short: a figure appears once,
+  and no term needs a course to read. The opening (bare, like any page's) has
+  the two answers side by side (`.duo`, stacked on a phone), cash flow and
+  profit before tax (the page has no tax in it), and under a hairline four
+  key figures two across (`.kpis`) in pairs that share a row: rental income
+  and costs, gross and net yield. From 960px it sits in two columns like
+  Home and Tax, the opening at the top of the left one rather than a band
+  across both: a full-width opening over two columns of cards read as one
+  column turning into two. Each figure's explanation is behind its "i". Then
+  the cards: income and costs month by month, the income statement, costs by
+  kind, cash flow by year, value and return (the value against the loan, four
+  key figures, and under a hairline, `.since`, the return since the purchase
+  as rows that add up), and the form last.
 - **Filled in or worked out:** on a form that works figures out, what the
   person fills in is a field and what the app works out from it sits apart,
   under the fields, in a `.computed` box: `--tray` ground, a small uppercase
@@ -327,6 +328,11 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-12:** The investment page cut down: the opening keeps four key
+  figures, the statement loses the net operating income and the financing
+  row, and the "more key figures" and "since the purchase" cards are gone.
+  The return since the purchase now closes the value card, in rows that add
+  up (`.since`).
 - **2026-12:** What is filled in and what is worked out are kept apart on the
   investment page's form: a `.computed` box under the fields, a `.note`
   under a key figure that comes from a figure filled in, a `.group-head` for

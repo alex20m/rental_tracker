@@ -69,33 +69,6 @@ describe("a year's profit", () => {
     expect(investmentYear(year2025, 2025, today).runningCosts).toBe(650);
   });
 
-  it('splits the running costs into the apartment’s own and its financing, and takes the own ones off the rent for the net operating income', () => {
-    // Financing charges pay the housing company's loan, not the running of the flat: net operating income is before them.
-    const y = investmentYear(year2025, 2025, today);
-    expect(y.operatingCosts).toBe(400);
-    expect(y.financingCosts).toBe(250);
-    expect(y.netOperatingIncome).toBe(2000);
-  });
-
-  it('counts a financing charge as financing, deductible or not', () => {
-    const y = investmentYear(ledger({ costs: [cost('2025-03-01', 'financing_charge', 120), cost('2025-03-01', 'water_charge', 30)] }), 2025, today);
-    expect(y.financingCosts).toBe(120);
-    expect(y.operatingCosts).toBe(30);
-  });
-
-  it('gives the occupancy as the paid months out of the months logged, and none with nothing logged', () => {
-    const logged = ledger({
-      rents: [
-        rent('2025-01', 800, '2025-01-02'),
-        { month: '2025-02', status: 'vacant', amount: 0, receivedDate: '', note: '' },
-        { month: '2025-03', status: 'unpaid', amount: 0, receivedDate: '', note: '' },
-      ],
-    });
-    expect(investmentYear(logged, 2025, today).occupancy).toBe(33);
-    expect(investmentYear(year2025, 2025, today).occupancy).toBe(100);
-    expect(investmentYear(ledger(), 2025, today).occupancy).toBeNull();
-  });
-
   it('takes an improvement and furniture in full in the year paid, not spread as the tax spreads them', () => {
     expect(investmentYear(year2025, 2025, today).investments).toBe(3000);
   });
@@ -182,7 +155,6 @@ describe("a year's cash flow", () => {
     expect(y.loanInterest).toBeNull();
     expect(y.loanAmortization).toBeNull();
     expect(y.profitBeforeTax).toBe(10000);
-    expect(y.netOperatingIncome).toBe(10000);
     expect(y.cashFlow).toBe(2200);
   });
 
@@ -255,9 +227,6 @@ describe('the investment since it was bought', () => {
     expect(investmentSummary(bought, 2025, today).totals).toEqual({
       rentIncome: 1600,
       runningCosts: 200,
-      operatingCosts: 200,
-      financingCosts: 0,
-      netOperatingIncome: 1400,
       investments: 0,
       profitBeforeTax: 1400,
       loanPayments: 6000,
@@ -273,15 +242,16 @@ describe('the investment since it was bought', () => {
     expect(s.equityInvested).toBe(22000);
   });
 
-  it('values the part by the estimate: its change, the equity in it and the total return before tax', () => {
+  it('values the part by the estimate: the equity in it, how much it has grown, and the total return before tax', () => {
     const s = investmentSummary(bought, 2025, today);
     expect(s.marketValue).toBe(110000);
-    expect(s.valueChange).toBe(10000);
     expect(s.loanBalance).toBe(74000);
     expect(s.loanNow).toBe(74000);
     expect(s.loanNowFrom).toBe(2025);
     expect(s.equityNow).toBe(36000);
-    // −4 600 on the account over the years, and 36 000 of equity now for 22 000 of own money put in.
+    // 36 000 of equity now for 22 000 of own money put in: the value's growth and the loan repaid.
+    expect(s.equityGain).toBe(14000);
+    // −4 600 on the account over the years, and that growth.
     expect(s.totalReturn).toBe(9400);
   });
 
@@ -291,10 +261,6 @@ describe('the investment since it was bought', () => {
       netYield: 7.9, // 9 600 less no maintenance charge / (120 000 + 1 500 of transfer tax)
       cashOnCash: -15.5, // −3 400 of cash flow / 22 000 of own money
       loanToValue: 67.3, // 74 000 / 110 000
-      debtCoverage: 0.15, // 600 of net operating income / 4 000 paid to the bank
-      expenseRatio: 25, // 200 of running costs / 800 of rent
-      valueChange: 10, // 10 000 / 100 000
-      cashFlowMonthly: -283.33, // −3 400 over the twelve months of 2025
     });
   });
 
@@ -343,15 +309,13 @@ describe('the investment since it was bought', () => {
     expect(s.equityInvested).toBe(120000);
     expect(s.loanBalance).toBeNull();
     expect(s.marketValue).toBeNull();
-    expect(s.valueChange).toBeNull();
     expect(s.equityNow).toBeNull();
+    expect(s.equityGain).toBeNull();
     expect(s.totalReturn).toBeNull();
     expect(s.ratios.loanToValue).toBeNull();
     expect(s.ratios.grossYield).toBe(8); // 800 a month, 9 600 a year, / 120 000
     // No loan: all of it is own money. 800 left, against 120 000.
     expect(s.ratios.cashOnCash).toBe(0.7);
-    // Nothing paid to a bank: no coverage to speak of.
-    expect(s.ratios.debtCoverage).toBeNull();
   });
 
   it('has no yields without a price', () => {
@@ -359,13 +323,6 @@ describe('the investment since it was bought', () => {
     expect(s.ratios.grossYield).toBeNull();
     expect(s.ratios.netYield).toBeNull();
     expect(s.ratios.cashOnCash).toBeNull();
-    expect(s.ratios.valueChange).toBeNull();
-  });
-
-  it('has no running cost ratio without rent, and no cash flow a month in a year not begun', () => {
-    const s = investmentSummary(ledger({ costs: [cost('2025-03-01', 'repairs', 100)] }), 2025, today);
-    expect(s.ratios.expenseRatio).toBeNull();
-    expect(investmentSummary(ledger(), 2027, today).ratios.cashFlowMonthly).toBeNull();
   });
 
   it('takes the loan at purchase as what is owed until a year-end balance is entered', () => {
