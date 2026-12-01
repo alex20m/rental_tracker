@@ -240,7 +240,9 @@ column does not also have. Beside a column of cards, the bare summary starts
 - **Investment page:** laid out like a rental investment dashboard, for a
   landlord rather than an analyst, and kept short: a figure appears once,
   and no term needs a course to read. The opening (bare, like any page's) has
-  the two answers side by side (`.duo`, stacked on a phone), cash flow and
+  the two answers side by side at every width (`.duo`; a size smaller on a
+  phone, so a five-figure amount fits its half on one line, and level with each
+  other when one label wraps), cash flow and
   profit before tax (the page has no tax in it), and under a hairline four
   key figures two across (`.kpis`) in pairs that share a row: rental income
   and costs, gross and net yield. From 960px it sits in two columns like
@@ -348,6 +350,10 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-12:** The investment page's cash flow and profit sit side by side on a
+  phone too, instead of stacked, with the figures one type step smaller there
+  (`--text-2xl`) so five-figure amounts still fit, and the two halves sharing
+  rows so the figures stay level when a label wraps.
 - **2026-12:** The monthly chart can be tapped: a month's bars show its rent
   and costs in the legend, which otherwise shows the whole year's. The bars had
   only a hover title, which a phone never shows.
