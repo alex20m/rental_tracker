@@ -61,7 +61,8 @@ export type RecurringInput = {
 };
 export type RecurringPatch = { category?: CostCategory; description: string; amount: number; dayOfMonth: number };
 /** `repeat`: also book the same again every month, from the month after this one. */
-export type RepeatOption = { repeat?: boolean };
+/** Repeat what is being registered every month, on `day` — by default the day of the month it was paid. */
+export type RepeatOption = { repeat?: boolean; day?: number };
 /** A stored photo: a cost's receipt, an acquisition cost's, or the deed of a purchase. */
 export type Receipt = { contentType: string; base64: string };
 export type ShareAssignment = {
@@ -383,7 +384,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
       apartmentId: string,
       month: string,
       rent: RentInput,
-      { repeat }: RepeatOption = {},
+      { repeat, day }: RepeatOption = {},
     ): Promise<boolean> {
       if (!(await owns(userId, apartmentId))) return false;
       const paid = rent.status === 'paid';
@@ -401,7 +402,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
           kind: 'rent',
           description: '',
           amount: rent.amount,
-          dayOfMonth: repeatDay(rent.receivedDate),
+          dayOfMonth: day ?? repeatDay(rent.receivedDate),
           firstMonth: nextMonth(month),
         });
       }
@@ -418,7 +419,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
       userId: string,
       apartmentId: string,
       cost: CostInput,
-      { repeat }: RepeatOption = {},
+      { repeat, day }: RepeatOption = {},
     ): Promise<string | null> {
       if (!(await owns(userId, apartmentId))) return null;
       const rows = await db.query<{ id: string }>(
@@ -432,7 +433,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
           category: cost.category,
           description: cost.description,
           amount: cost.amount,
-          dayOfMonth: repeatDay(cost.date),
+          dayOfMonth: day ?? repeatDay(cost.date),
           firstMonth: nextMonth(cost.date.slice(0, 7)),
         });
       }

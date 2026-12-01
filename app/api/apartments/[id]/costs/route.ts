@@ -6,7 +6,10 @@ export async function POST(request: Request, { params }: Params<'id'>): Promise<
     const { id } = await params;
     const body = await parseBody(request, newCostSchema);
     if (!body.ok) return body.response;
-    const costId = await store.createCost(session.userId, id, body.value, { repeat: body.value.repeatMonthly });
+    const costId = await store.createCost(session.userId, id, body.value, {
+      repeat: body.value.repeatMonthly,
+      day: body.value.repeatDayOfMonth,
+    });
     return costId ? json({ id: costId }, 201) : notFound();
   });
 }

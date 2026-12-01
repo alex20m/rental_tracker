@@ -4,11 +4,11 @@ import { useState } from 'react';
 import type { ApartmentView, RentEntry, RentStatus } from '@/lib/domain/types';
 import { api } from '@/lib/client/api';
 import { computeTax, eur } from '@/lib/domain/tax';
-import { nextMonth, repeatDay } from '@/lib/domain/recurring';
 import { suggestedReceivedDate } from '@/lib/domain/rentDate';
 import { monthsShort, monthTitle } from '@/lib/ui/format';
 import { useI18n } from '@/components/I18nProvider';
-import { ErrorNote, Heading, Info, Money, Segmented, Sheet, Switch } from '@/components/ui';
+import { ErrorNote, Heading, Info, Money, Segmented, Sheet } from '@/components/ui';
+import { NO_REPEAT, RepeatMonthly, repeatDayOf, type RepeatChoice } from '@/components/RepeatMonthly';
 
 const todayIso = () => {
   const d = new Date();
@@ -95,7 +95,7 @@ function RentForm({
   const [date, setDate] = useState(entry?.receivedDate || suggestedReceivedDate(month, apt.rents, todayIso()));
   const [note, setNote] = useState(entry?.note ?? '');
   const [showNote, setShowNote] = useState(!!entry?.note);
-  const [repeat, setRepeat] = useState(false);
+  const [repeat, setRepeat] = useState<RepeatChoice>(NO_REPEAT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -114,6 +114,7 @@ function RentForm({
 
   // The rent repeats as one entry per apartment: offered until there is one.
   const repeats = status === 'paid' && !apt.recurring.some((r) => r.kind === 'rent');
+  const repeatDay = repeatDayOf(repeat, date);
   const save = () =>
     run(() =>
       api.putRent(apt.id, month, {
@@ -121,7 +122,7 @@ function RentForm({
         amount: status === 'paid' ? Number(amount) || 0 : 0,
         receivedDate: status === 'paid' ? date : '',
         note: note.trim(),
-        ...(repeats && repeat && { repeatMonthly: true }),
+        ...(repeats && repeat.on && { repeatMonthly: true, repeatDayOfMonth: repeatDay! }),
       }),
     );
   const remove = () => run(() => api.deleteRent(apt.id, month));
@@ -178,14 +179,7 @@ function RentForm({
           {t('rent.addNote')}
         </button>
       )}
-      {repeats && (
-        <div style={{ marginTop: 12 }}>
-          <Switch checked={repeat} onChange={setRepeat}>
-            {t('recurring.repeat')}
-          </Switch>
-          {repeat && <p className="msg">{t('recurring.repeatInfo', { day: repeatDay(date), month: monthTitle(nextMonth(month), lang) })}</p>}
-        </div>
-      )}
+      {repeats && <RepeatMonthly id="rent-repeat-day" paidOn={date} month={month} value={repeat} onChange={setRepeat} />}
       <ErrorNote message={error} />
       <div className="sheet-foot">
         {entry && (
@@ -196,7 +190,7 @@ function RentForm({
         <button
           className="btn primary"
           onClick={save}
-          disabled={busy || (status === 'paid' && !(Number(amount) > 0 && date))}
+          disabled={busy || (status === 'paid' && !(Number(amount) > 0 && date)) || (repeats && repeat.on && repeatDay === null)}
         >
           {busy ? t('common.saving') : t('common.save')}
         </button>
