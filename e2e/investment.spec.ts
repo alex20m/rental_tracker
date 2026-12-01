@@ -12,6 +12,11 @@ const MONTHLY = 'Monthly payment, interest and repayment together (€)';
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const form = (page: Page) => region(page, 'Your loan and value');
 const save = (page: Page) => form(page).getByRole('button', { name: 'Save', exact: true });
+const LOAN_Q = 'Do you have a loan for this home?';
+const SHARE_Q = 'Did the flat have a share of the company’s loan when you bought it?';
+const question = (page: Page, name: string) => form(page).getByRole('radiogroup', { name, exact: true });
+const answer = (page: Page, name: string, choice: 'Yes' | 'No') => question(page, name).getByRole('radio', { name: choice, exact: true }).click();
+const gaps = (page: Page) => page.getByRole('region', { name: 'Missing information', exact: true });
 
 async function openInvestment(page: Page) {
   await page.clock.setFixedTime(new Date(`${YEAR}-12-15T12:00:00`));
@@ -168,8 +173,8 @@ test.describe('the apartment as your investment', () => {
 
       const top = (label: string) => page.getByLabel(label, { exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().top));
       // A label that takes two lines at this width still leaves its field level with the one beside it.
-      expect(await top('Andel av bolagslån vid köpet (€)')).toBe(await top('Lån vid köpet (€)'));
-      expect(await top('Lånesaldo 31.12.2025 (€)')).toBe(await top('Uppskattat värde nu (€)'));
+      expect(await top('Lånesaldo 31.12.2025 (€)')).toBe(await top('Lån vid köpet (€)'));
+      expect(await top('Uppskattat värde nu (€)')).toBe(await top('Andel av bolagslån vid köpet (€)'));
     });
   });
 
@@ -439,7 +444,8 @@ test.describe('the apartment as your investment', () => {
     await expect(region(page, 'Income and costs 2025').getByRole('status')).toHaveText('All of 2025 Rental income 0,00 € Costs 0,00 €');
     await expect(region(page, 'Costs by kind 2025')).toContainText('No costs logged this year.');
     await expect(region(page, 'Cash flow by year')).toHaveCount(0);
-    await expect(page.getByLabel('Loan at the purchase (€)')).toHaveValue('');
+    await expect(question(page, LOAN_Q).getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(page.getByLabel('Loan at the purchase (€)')).toHaveCount(0);
   });
 
   test.describe('in Swedish', () => {
@@ -467,6 +473,8 @@ test.describe('the apartment as your investment', () => {
     await openInvestment(page);
     await expect(save(page)).toBeDisabled();
 
+    await answer(page, LOAN_Q, 'Yes');
+    await answer(page, SHARE_Q, 'Yes');
     await page.getByLabel('Loan at the purchase (€)').fill('80000');
     await page.getByLabel('Estimated value now (€)').fill('120000');
     await page.getByLabel('Share of the company’s loan at purchase (€)').fill('15000');
@@ -478,7 +486,7 @@ test.describe('the apartment as your investment', () => {
     expect(api.callsTo('PUT')).toEqual([
       {
         call: `PUT /api/apartments/${apt.id}/investment`,
-        body: { loanAmount: 80000, marketValue: 120000, debtShare: 15000, loanMode: 'monthly', monthlyPayment: 650 },
+        body: { hasLoan: true, loanAmount: 80000, marketValue: 120000, hasDebtShare: true, debtShare: 15000, loanMode: 'monthly', monthlyPayment: 650 },
       },
       { call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { balance: 77000.5 } },
     ]);
@@ -496,7 +504,7 @@ test.describe('the apartment as your investment', () => {
     expect(api.callsTo('PUT')).toEqual([
       {
         call: `PUT /api/apartments/${apt.id}/investment`,
-        body: { loanAmount: 80000, marketValue: 125000, debtShare: 15000, loanMode: 'monthly', monthlyPayment: 650 },
+        body: { hasLoan: true, loanAmount: 80000, marketValue: 125000, hasDebtShare: true, debtShare: 15000, loanMode: 'monthly', monthlyPayment: 650 },
       },
     ]);
 
@@ -513,6 +521,7 @@ test.describe('the apartment as your investment', () => {
     const apt = api.addApartment({ name: 'Flat' });
     await openInvestment(page);
 
+    await answer(page, LOAN_Q, 'Yes');
     await form(page).getByRole('radio', { name: 'Interest and repayment per month' }).click();
     await expect(page.getByLabel(MONTHLY)).toHaveCount(0);
     // No purchase date: every month of the year, to December.
@@ -534,7 +543,7 @@ test.describe('the apartment as your investment', () => {
     expect(api.callsTo('PUT')).toEqual([
       {
         call: `PUT /api/apartments/${apt.id}/investment`,
-        body: { loanAmount: 0, marketValue: 0, debtShare: 0, loanMode: 'split', monthlyPayment: 0 },
+        body: { hasLoan: true, loanAmount: 0, marketValue: 0, hasDebtShare: null, debtShare: 0, loanMode: 'split', monthlyPayment: 0 },
       },
       { call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { balance: null, months } },
     ]);
@@ -560,7 +569,7 @@ test.describe('the apartment as your investment', () => {
     expect(api.callsTo('PUT')).toEqual([
       {
         call: `PUT /api/apartments/${apt.id}/investment`,
-        body: { loanAmount: 0, marketValue: 0, debtShare: 0, loanMode: 'monthly', monthlyPayment: 650 },
+        body: { hasLoan: true, loanAmount: 0, marketValue: 0, hasDebtShare: null, debtShare: 0, loanMode: 'monthly', monthlyPayment: 650 },
       },
     ]);
     await expect(statement).toContainText('Loan payments−7 800,00 €');
@@ -596,32 +605,39 @@ test.describe('the apartment as your investment', () => {
     await expect(region(page, 'Value and return').locator('.kpi').nth(1)).toHaveText('Loan0 €Balance 31.12.2026, filled in');
   });
 
-  test('forgets the loan and the value once every field is emptied', async ({ page, api }) => {
-    const apt = api.addApartment(
-      { name: 'Flat' },
-      {
-        myInvestment: { loanAmount: 80000, marketValue: 0, debtShare: 0, loanMode: 'monthly', monthlyPayment: 0 },
-        myLoanYears: [{ year: 2025, balance: 79000 }],
-      },
-    );
+  test('asks nothing more of a loan answered no, and counts none, whatever was filled in before', async ({ page, api }) => {
+    const apt = api.addApartment({ name: 'Flat' }, bought);
     await openInvestment(page);
-    await expect(page.getByLabel('Estimated value now (€)')).toHaveValue('');
-    const value = region(page, 'Value and return');
-    await expect(value.locator('.kpi').nth(1)).toHaveText('Loan79 000 €Balance 31.12.2025, filled in');
+    // A loan filled in before the question was asked is a yes.
+    await expect(question(page, LOAN_Q).getByRole('radio', { name: 'Yes', exact: true })).toHaveAttribute('aria-checked', 'true');
 
-    for (const label of ['Loan at the purchase (€)', 'Loan left 31.12.2025 (€)']) {
-      await page.getByLabel(label).fill('');
+    await answer(page, LOAN_Q, 'No');
+    for (const label of ['Loan at the purchase (€)', 'Loan left 31.12.2025 (€)', MONTHLY]) {
+      await expect(page.getByLabel(label)).toHaveCount(0);
     }
+    await expect(form(page).getByRole('radiogroup', { name: 'How do you fill in the loan payments?' })).toHaveCount(0);
     await save(page).click();
 
-    // The loan goes from the page only once both are saved and read back. The button is no sign:
-    // it is disabled while saving as well as once there is nothing left to save.
-    await expect(value.locator('.kpi').nth(1)).toHaveText('Loan—');
-    await expect(region(page, 'Income statement 2025')).not.toContainText('Loan left');
-    await expect(save(page)).toBeDisabled();
-    await expect(form(page).getByText('Saved', { exact: true })).toHaveCount(0);
-    expect(apt.myInvestment).toBeNull();
-    expect(apt.myLoanYears).toEqual([]);
+    await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
+    // Nothing of the year's loan is sent: with no loan, what is left of it is not counted.
+    expect(api.callsTo('PUT')).toEqual([
+      {
+        call: `PUT /api/apartments/${apt.id}/investment`,
+        body: { hasLoan: false, loanAmount: 0, marketValue: 110000, hasDebtShare: true, debtShare: 20000, loanMode: 'monthly', monthlyPayment: 0 },
+      },
+    ]);
+    // The cash flow is the profit: nothing went to the bank, and nothing is owed it.
+    await expect(page.getByTestId('cash-flow')).toHaveText('600,00 €');
+    const statement = region(page, 'Income statement 2025');
+    await expect(statement).toContainText('Loan payments0,00 €');
+    await expect(statement).not.toContainText('Loan left');
+    await expect(region(page, 'Value and return').locator('.kpi').nth(1)).toHaveText('Loan—');
+    await expect(gaps(page)).toHaveCount(0);
+
+    // A yes again asks for the loan afresh.
+    await answer(page, LOAN_Q, 'Yes');
+    await expect(page.getByLabel('Loan at the purchase (€)')).toHaveValue('');
+    await expect(page.getByLabel('Loan at the purchase (€)')).toHaveAccessibleDescription('Missing');
   });
 
   test('keeps each balance to its year: never carried into a year without one, though what is owed is the latest filled in', async ({ page, api }) => {
@@ -646,8 +662,9 @@ test.describe('the apartment as your investment', () => {
     await expect(region(page, 'Income statement 2024')).toContainText('Loan left 31.12.2024, filled in50 000,00 €');
 
     await page.getByLabel('Loan left 31.12.2024 (€)').fill('1200');
+    page.once('dialog', (d) => void d.accept());
     await pickYear(page, 2025);
-    // Typed but not saved, for another year: gone, not carried over.
+    // Typed but not saved, for another year, and left on purpose: gone, not carried over.
     await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('');
 
     // A year still to come has its balance, but no months behind it yet.
@@ -662,6 +679,7 @@ test.describe('the apartment as your investment', () => {
     await openInvestment(page);
     api.failNext('PUT', /\/investment$/, { status: 503, body: { error: 'Try again shortly' } });
 
+    await answer(page, LOAN_Q, 'Yes');
     await page.getByLabel('Loan at the purchase (€)').fill('80000');
     await save(page).click();
 
@@ -669,5 +687,181 @@ test.describe('the apartment as your investment', () => {
     await expect(page.getByLabel('Loan at the purchase (€)')).toHaveValue('80000');
     await expect(save(page)).toBeEnabled();
     expect(apt.myInvestment).toBeNull();
+  });
+
+  test.describe('what is still missing', () => {
+    /** Bought in June 2024 for 100 000 €, one month let in 2025 at 800 €: nothing else filled in. */
+    const justBought = {
+      mySale: bought.mySale,
+      rents: [{ month: '2025-01', status: 'paid' as const, amount: 800, receivedDate: '2025-01-02', note: '' }],
+    };
+
+    test('opens on the form with a list of what is missing when nothing is filled in, and marks the figures counted without it', async ({ page, api }) => {
+      api.addApartment({ name: 'Flat' }, justBought);
+      await openInvestment(page);
+
+      await expect(gaps(page)).toContainText('The figures are worked out without it:');
+      await expect(gaps(page).getByRole('button')).toHaveText([
+        'Whether you have a loan',
+        'Whether the flat had a share of the company’s loan',
+        'The estimated value',
+      ]);
+      // The list first, then the form, then the figures.
+      await expect(page.locator('main > *').first()).toHaveAttribute('aria-label', 'Missing information');
+      await expect(page.locator('main > section').first()).toHaveAttribute('aria-label', 'Your loan and value');
+
+      // Neither question is answered for you, and each says it is missing; no field of a loan until it is.
+      for (const name of [LOAN_Q, SHARE_Q]) {
+        await expect(question(page, name).getByRole('radio')).toHaveText(['Yes', 'No']);
+        await expect(question(page, name).getByRole('radio', { checked: true })).toHaveCount(0);
+        await expect(question(page, name)).toHaveAccessibleDescription('Missing');
+      }
+      await expect(page.getByLabel('Loan at the purchase (€)')).toHaveCount(0);
+      await expect(page.getByLabel('Share of the company’s loan at purchase (€)')).toHaveCount(0);
+      await expect(page.getByLabel('Estimated value now (€)')).toHaveAccessibleDescription('Missing');
+
+      // Each figure that needs what is missing says what it is counted without.
+      await expect(hero(page).locator('.duo .mark')).toHaveText(['Without loan payments']);
+      await expect(hero(page).locator('.kpi')).toHaveText([
+        'Rental income800 €',
+        'Costs0 €',
+        'Gross yield9,6 %Without the company’s loan',
+        'Net yield9,6 %Without the company’s loan',
+      ]);
+      await expect(region(page, 'Value and return').locator('.kpi')).toHaveText([
+        'Estimated value—',
+        'Loan—',
+        'Loan to value—Without your loan',
+        'Cash-on-cash return0,8 %Without your loan',
+      ]);
+
+      // A tap on what is missing goes to it.
+      await gaps(page).getByRole('button', { name: 'Whether you have a loan', exact: true }).click();
+      await expect(question(page, LOAN_Q).getByRole('radio', { name: 'Yes', exact: true })).toBeFocused();
+      await gaps(page).getByRole('button', { name: 'The estimated value', exact: true }).click();
+      await expect(page.getByLabel('Estimated value now (€)')).toBeFocused();
+    });
+
+    test('asks for the loan and its payments once there is one, lists less as they are typed, and puts the form last once saved', async ({ page, api }) => {
+      const apt = api.addApartment({ name: 'Flat' }, justBought);
+      await openInvestment(page);
+
+      await answer(page, LOAN_Q, 'Yes');
+      await expect(question(page, LOAN_Q)).toHaveAccessibleDescription('');
+      // The year is not over: its balance is not on a statement yet, and is not asked for.
+      await expect(gaps(page).getByRole('button')).toHaveText([
+        'The loan at the purchase',
+        'The loan payments in 2025',
+        'Whether the flat had a share of the company’s loan',
+        'The estimated value',
+      ]);
+      await expect(page.getByLabel('Loan at the purchase (€)')).toHaveAccessibleDescription('Missing');
+      await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveAccessibleDescription('');
+      await expect(form(page).getByRole('heading', { name: 'Loan payments 2025 Missing', exact: true })).toBeVisible();
+
+      await gaps(page).getByRole('button', { name: 'The loan payments in 2025', exact: true }).click();
+      await expect(page.getByLabel(MONTHLY)).toBeFocused();
+      await page.getByLabel(MONTHLY).fill('500');
+      await page.getByLabel('Loan at the purchase (€)').fill('80000');
+      await expect(page.getByLabel('Loan at the purchase (€)')).toHaveAccessibleDescription('');
+      await expect(form(page).getByRole('heading', { name: 'Loan payments 2025', exact: true })).toBeVisible();
+
+      await answer(page, SHARE_Q, 'Yes');
+      await expect(gaps(page).getByRole('button')).toHaveText(['The share of the company’s loan', 'The estimated value']);
+      await gaps(page).getByRole('button', { name: 'The share of the company’s loan', exact: true }).click();
+      await expect(page.getByLabel('Share of the company’s loan at purchase (€)')).toBeFocused();
+      await answer(page, SHARE_Q, 'No');
+      await expect(page.getByLabel('Share of the company’s loan at purchase (€)')).toHaveCount(0);
+      await page.getByLabel('Estimated value now (€)').fill('110000');
+      await expect(gaps(page)).toHaveCount(0);
+      // Typed but not saved: the figures are still counted without it.
+      await expect(hero(page).locator('.duo .mark')).toHaveText(['Without loan payments']);
+
+      await save(page).click();
+      await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
+      expect(api.callsTo('PUT')).toEqual([
+        {
+          call: `PUT /api/apartments/${apt.id}/investment`,
+          body: { hasLoan: true, loanAmount: 80000, marketValue: 110000, hasDebtShare: false, debtShare: 0, loanMode: 'monthly', monthlyPayment: 500 },
+        },
+      ]);
+      await expect(page.locator('.mark')).toHaveCount(0);
+      await expect(page.getByTestId('cash-flow')).toHaveText('−5 200,00 €');
+      // With something saved, the figures open the page again and the form is last.
+      await expect(page.locator('main > section').last()).toHaveAttribute('aria-label', 'Your loan and value');
+    });
+
+    test('asks for the balance of a year gone by, and the payments of a loan filled in month by month', async ({ page, api }) => {
+      api.addApartment(
+        { name: 'Flat' },
+        { ...bought, myInvestment: { ...bought.myInvestment, loanMode: 'split', monthlyPayment: 0 }, myLoanYears: [{ year: 2025, balance: 74000 }] },
+      );
+      await openInvestment(page);
+
+      await expect(gaps(page).getByRole('button')).toHaveText(['The loan payments in 2025']);
+      await expect(hero(page).locator('.duo .mark')).toHaveText(['Without loan payments']);
+      await gaps(page).getByRole('button', { name: 'The loan payments in 2025', exact: true }).click();
+      await expect(page.getByLabel('Interest January 2025 (€)')).toBeFocused();
+
+      await pickYear(page, 2024);
+      await expect(gaps(page).getByRole('button')).toHaveText(['The loan left on 31.12.2024', 'The loan payments in 2024']);
+      await expect(page.getByLabel('Loan left 31.12.2024 (€)')).toHaveAccessibleDescription('Missing');
+      await gaps(page).getByRole('button', { name: 'The loan left on 31.12.2024', exact: true }).click();
+      await expect(page.getByLabel('Loan left 31.12.2024 (€)')).toBeFocused();
+      // Bought in June: the first month of the year to fill in is June.
+      await gaps(page).getByRole('button', { name: 'The loan payments in 2024', exact: true }).click();
+      await expect(page.getByLabel('Interest June 2024 (€)')).toBeFocused();
+    });
+
+    test('asks before leaving what was typed and not saved, and keeps it when you stay', async ({ page, api }) => {
+      api.addApartment({ name: 'Flat' }, bought);
+      await openInvestment(page);
+      const value = page.getByLabel('Estimated value now (€)');
+      /** Whether leaving the page now would be stopped to ask, as the browser asks on a reload or a closed tab. */
+      const asksOnUnload = () =>
+        page.evaluate(() => {
+          const e = new Event('beforeunload', { cancelable: true });
+          window.dispatchEvent(e);
+          return e.defaultPrevented;
+        });
+      expect(await asksOnUnload()).toBe(false);
+
+      await value.fill('120000');
+      expect(await asksOnUnload()).toBe(true);
+
+      // Staying: the year and what was typed are kept.
+      const asked: string[] = [];
+      page.once('dialog', (d) => {
+        asked.push(d.message());
+        void d.dismiss();
+      });
+      await pickYear(page, 2024);
+      await expect.poll(() => asked).toEqual(['Your loan and value are not saved. Leave without saving?']);
+      await expect(region(page, 'Income statement 2025')).toBeVisible();
+      await expect(value).toHaveValue('120000');
+
+      page.once('dialog', (d) => void d.dismiss());
+      await section(page, 'Tax');
+      await expect(value).toHaveValue('120000');
+
+      // Leaving on purpose: gone, and nothing asked once it is.
+      page.once('dialog', (d) => void d.accept());
+      await section(page, 'Home');
+      await expect(form(page)).toHaveCount(0);
+      expect(await asksOnUnload()).toBe(false);
+      expect(api.callsTo('PUT')).toEqual([]);
+
+      // Once saved, nothing is asked.
+      await section(page, 'Investment');
+      await value.fill('120000');
+      await save(page).click();
+      await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
+      expect(await asksOnUnload()).toBe(false);
+      page.on('dialog', () => {
+        throw new Error('asked to leave a page with everything saved');
+      });
+      await pickYear(page, 2024);
+      await expect(region(page, 'Income statement 2024')).toBeVisible();
+    });
   });
 });

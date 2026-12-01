@@ -319,7 +319,8 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
         ),
         db.query('select 1 from purchase_photos where apartment_id = $1 and user_id = $2', [apartmentId, userId]),
         db.query<InvestmentDetails>(
-          `select loan_amount::float8 as "loanAmount", market_value::float8 as "marketValue", debt_share::float8 as "debtShare",
+          `select has_loan as "hasLoan", loan_amount::float8 as "loanAmount", market_value::float8 as "marketValue",
+                  has_debt_share as "hasDebtShare", debt_share::float8 as "debtShare",
                   loan_mode as "loanMode", monthly_payment::float8 as "monthlyPayment"
              from investments where apartment_id = $1 and user_id = $2`,
           [apartmentId, userId],
@@ -556,22 +557,29 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
       return true;
     },
 
-    /** The owner's own loan at the purchase and estimate of their part's value. A row with nothing in it is removed. */
+    /**
+     * The owner's own loan at the purchase and estimate of their part's value,
+     * and their answers to whether there is a loan and a share of the company's
+     * loan. A row with nothing in it is removed. An answer not sent keeps the
+     * one saved: an app still open from before the questions sends none.
+     */
     async putInvestment(userId: string, apartmentId: string, details: InvestmentDetails): Promise<boolean> {
       if (!(await owns(userId, apartmentId))) return false;
-      const { loanMode, ...amounts } = details;
-      // The way of entering the loan alone is worth keeping once it is not the usual one.
-      if (loanMode === 'monthly' && Object.values(amounts).every((v) => v === 0)) {
+      const { loanMode, hasLoan = null, hasDebtShare = null, ...amounts } = details;
+      // The way of entering the loan alone is worth keeping once it is not the usual one, and so is an answer.
+      if (loanMode === 'monthly' && hasLoan === null && hasDebtShare === null && Object.values(amounts).every((v) => v === 0)) {
         await db.query('delete from investments where apartment_id = $1 and user_id = $2', [apartmentId, userId]);
         return true;
       }
       await db.query(
-        `insert into investments (apartment_id, user_id, loan_amount, market_value, debt_share, loan_mode, monthly_payment)
-         values ($1, $2, $3, $4, $5, $6, $7)
+        `insert into investments (apartment_id, user_id, loan_amount, market_value, debt_share, loan_mode, monthly_payment, has_loan, has_debt_share)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          on conflict (apartment_id, user_id) do update
            set loan_amount = excluded.loan_amount, market_value = excluded.market_value, debt_share = excluded.debt_share,
-               loan_mode = excluded.loan_mode, monthly_payment = excluded.monthly_payment`,
-        [apartmentId, userId, details.loanAmount, details.marketValue, details.debtShare, loanMode, details.monthlyPayment],
+               loan_mode = excluded.loan_mode, monthly_payment = excluded.monthly_payment,
+               has_loan = coalesce(excluded.has_loan, investments.has_loan),
+               has_debt_share = coalesce(excluded.has_debt_share, investments.has_debt_share)`,
+        [apartmentId, userId, details.loanAmount, details.marketValue, details.debtShare, loanMode, details.monthlyPayment, hasLoan, hasDebtShare],
       );
       return true;
     },

@@ -284,18 +284,24 @@ export function YearSelect({
 
 /** One choice out of a few, all visible at once. */
 export function Segmented<T extends string>({
+  id,
   label,
+  describedBy,
   value,
   options,
   onChange,
 }: {
+  id?: string;
   label: string;
-  value: T;
+  /** The id of what describes the choice, such as a note that it is still to be made. */
+  describedBy?: string;
+  /** The option chosen; null while none is. */
+  value: T | null;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div id={id} className="seg" role="radiogroup" aria-label={label} aria-describedby={describedBy}>
       {options.map((o) => (
         <button
           key={o.value}
