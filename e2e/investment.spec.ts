@@ -813,6 +813,33 @@ test.describe('the apartment as your investment', () => {
       await expect(page.getByLabel('Interest June 2024 (€)')).toBeFocused();
     });
 
+    test('a tap on what is missing scrolls to it with its question in view, even where focusing a button does not scroll', async ({
+      page,
+      api,
+    }) => {
+      // Safari on an iPhone does not reliably scroll a button it focuses into view, as Chromium does: focusing alone
+      // left a person tapping "whether the flat had a share of the company's loan" at the top of the page.
+      await page.addInitScript(() => {
+        const focus = HTMLElement.prototype.focus;
+        HTMLButtonElement.prototype.focus = function (options) {
+          focus.call(this, { ...options, preventScroll: true });
+        };
+      });
+      // Something saved, so the form is last, far below the list of what is missing.
+      api.addApartment({ name: 'Flat' }, { ...bought, myInvestment: { ...bought.myInvestment, hasLoan: true, debtShare: 0 } });
+      await openInvestment(page);
+      await expect(page.locator('main > section').last()).toHaveAttribute('aria-label', 'Your loan and value');
+      await expect(question(page, SHARE_Q)).not.toBeInViewport();
+
+      await gaps(page).getByRole('button', { name: 'Whether the flat had a share of the company’s loan', exact: true }).click();
+      await expect(question(page, SHARE_Q).getByRole('radio', { name: 'Yes', exact: true })).toBeFocused();
+      // The question itself, not just its answers, and clear of the bar along the top.
+      await expect(form(page).getByText(SHARE_Q, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(question(page, SHARE_Q)).toBeInViewport({ ratio: 1 });
+      const top = await page.locator('.topbar').evaluate((e) => e.getBoundingClientRect().bottom);
+      expect((await form(page).getByText(SHARE_Q, { exact: true }).boundingBox())!.y).toBeGreaterThanOrEqual(top);
+    });
+
     test('asks before leaving what was typed and not saved, and keeps it when you stay', async ({ page, api }) => {
       api.addApartment({ name: 'Flat' }, bought);
       await openInvestment(page);
