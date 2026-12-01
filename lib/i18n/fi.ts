@@ -652,7 +652,7 @@ export const fi: Record<MessageKey, string> = {
   'inv.balance': 'Lainaa jäljellä 31.12.{year} (€)',
   'inv.details': 'Lainasi ja arvo',
   'inv.detailsAbout': 'lainasi ja arvo',
-  'inv.detailsInfo': 'Vain sinä näet nämä, ja ne koskevat omaa osuuttasi. Kaikki on vapaaehtoista. Sinä täytät kentät; mitä sovellus laskee niistä, näkyy niiden alla laatikossa ”Laskettu”. Yhtiölainaosuus ostohetkellä löytyy kauppakirjasta tai välittäjän esitteestä; ostohinnan kanssa se antaa velattoman hinnan, jonka mukaan tuotot lasketaan. Lainanmaksut syötetään kahdella tavalla: sama summa joka kuukausi, korko ja lyhennys yhdessä, tai kunkin kuukauden korko ja lyhennys erikseen, kuten pankin tiliotteissa. Lainan saldo 31.12. löytyy pankin vuosi-ilmoituksesta: sovellus ei koskaan laske sitä. Vuoden tiedot koskevat ylhäältä valittua vuotta.',
+  'inv.detailsInfo': 'Vain sinä näet nämä, ja ne koskevat omaa osuuttasi. Kaikki on vapaaehtoista. Yhtiölainaosuus ostohetkellä löytyy kauppakirjasta tai välittäjän esitteestä; ostohinnan kanssa se antaa velattoman hinnan, jonka mukaan tuotot lasketaan. Lainanmaksut syötetään kahdella tavalla: sama summa joka kuukausi, korko ja lyhennys yhdessä, tai kunkin kuukauden korko ja lyhennys erikseen, kuten pankin tiliotteissa, jolloin sovellus laskee vuoden yhteen laatikossa ”Laskettu”. Lainan saldo 31.12. löytyy pankin vuosi-ilmoituksesta: sovellus ei koskaan laske sitä. Vuoden tiedot koskevat ylhäältä valittua vuotta.',
   'inv.loanAmount': 'Laina ostettaessa (€)',
   'inv.marketValue': 'Arvioitu arvo nyt (€)',
   'inv.row.balance': 'Lainaa jäljellä 31.12.{year}, syötetty',

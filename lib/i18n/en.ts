@@ -656,7 +656,7 @@ export const en = {
   'inv.balance': 'Loan left 31.12.{year} (€)',
   'inv.details': 'Your loan and value',
   'inv.detailsAbout': 'your loan and value',
-  'inv.detailsInfo': 'Only you see these, and they are your own part. Everything is optional. You fill in the fields; what the app works out from them is in the box marked “Worked out” under them. The share of the housing company’s loan at the purchase is in the deed of sale or the broker’s listing; with the price it gives the debt-free price the yields are counted on. The loan payments are filled in one of two ways: the same amount every month, interest and repayment together, or the interest and the repayment of each month apart, as on the bank’s statements. The balance on 31 December is from the bank’s annual statement: the app never works it out. The year’s figures are for the year chosen at the top.',
+  'inv.detailsInfo': 'Only you see these, and they are your own part. Everything is optional. The share of the housing company’s loan at the purchase is in the deed of sale or the broker’s listing; with the price it gives the debt-free price the yields are counted on. The loan payments are filled in one of two ways: the same amount every month, interest and repayment together, or the interest and the repayment of each month apart, as on the bank’s statements, which the app adds up for the year in the box marked “Worked out”. The balance on 31 December is from the bank’s annual statement: the app never works it out. The year’s figures are for the year chosen at the top.',
   'inv.loanAmount': 'Loan at the purchase (€)',
   'inv.marketValue': 'Estimated value now (€)',
   'inv.row.balance': 'Loan left 31.12.{year}, filled in',
