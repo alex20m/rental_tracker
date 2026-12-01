@@ -235,7 +235,7 @@ test.describe('repeating from the ordinary forms', () => {
     await sheet.getByRole('switch', { name: 'Repeat every month' }).click();
     const day = sheet.getByLabel('Day of the month', { exact: true });
     await expect(day).toHaveValue('20');
-    await sheet.getByLabel('Date').fill(`${lastMonth}-31`);
+    await sheet.getByLabel('Date').fill(`${Number(thisMonth.slice(0, 4)) - 1}-01-31`);
     await expect(day).toHaveValue('28'); // not every month has the 31st
 
     const save = sheet.getByRole('button', { name: 'Save' });
