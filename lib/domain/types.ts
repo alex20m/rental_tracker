@@ -184,8 +184,16 @@ export type LoanMode = 'monthly' | 'split';
 
 /** What the owner tells about their own investment besides the ledger: all optional, all their own part. */
 export interface InvestmentDetails {
+  /**
+   * Whether the owner has a loan for the flat, as they answered; null or absent
+   * while they have not (rows saved before the question was asked have none).
+   * No is not the same as a loan not filled in: it asks for nothing more.
+   */
+  hasLoan?: boolean | null;
   loanAmount: number; // EUR borrowed for the purchase; 0 = not given
   marketValue: number; // EUR the owner's part is worth now, as they estimate it; 0 = not given
+  /** Whether the flat had a share of the housing company's loan at the purchase, as answered; null or absent while not. */
+  hasDebtShare?: boolean | null;
   /** EUR of the housing company's loan on the owner's part at the purchase (yhtiölainaosuus); with the price, the debt-free price. */
   debtShare: number;
   loanMode: LoanMode;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cashByMonth,
   costsByCategory,
+  investmentGaps,
   investmentSummary,
   investmentYear,
   type InvestmentLedger,
@@ -503,5 +504,120 @@ describe('the yields, as Finnish brokers and Suomen Vuokranantajat count them', 
     const s = investmentSummary(ledger({ mySale: bought }), 2025, today);
     expect(s.ratios.grossYield).toBeNull();
     expect(s.ratios.netYield).toBeNull();
+  });
+});
+
+describe('what the owner has not filled in yet', () => {
+  // Bought in June 2024; today is in November 2026.
+  const mySale = { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 };
+  const details = {
+    hasLoan: true,
+    loanAmount: 80000,
+    hasDebtShare: true,
+    debtShare: 20000,
+    marketValue: 110000,
+    loanMode: 'monthly' as const,
+    monthlyPayment: 500,
+  };
+  const complete = ledger({
+    mySale,
+    myInvestment: details,
+    myLoanYears: [
+      { year: 2024, balance: 78000 },
+      { year: 2025, balance: 74000 },
+    ],
+  });
+
+  it('asks for nothing once everything is filled in', () => {
+    expect(investmentGaps(complete, 2025, today)).toEqual([]);
+  });
+
+  it('asks first whether there is a loan, whether the flat has a share of the company’s loan, and its value', () => {
+    expect(investmentGaps(ledger({ mySale }), 2025, today)).toEqual(['hasLoan', 'hasDebtShare', 'marketValue']);
+  });
+
+  it('with a loan, asks what was borrowed, the balance at the end of a year gone by and its payments', () => {
+    const loan = ledger({ mySale, myInvestment: { ...details, loanAmount: 0, monthlyPayment: 0 } });
+    expect(investmentGaps(loan, 2025, today)).toEqual(['loanAmount', 'balance', 'payments']);
+  });
+
+  it('asks for no balance in the year still going, which the bank’s annual statement comes after', () => {
+    expect(investmentGaps(complete, 2026, today)).toEqual([]);
+  });
+
+  it('asks nothing of the loan in a year before the purchase, nor of one still to come', () => {
+    const loan = ledger({ mySale, myInvestment: { ...details, monthlyPayment: 0 } });
+    expect(investmentGaps(loan, 2023, today)).toEqual([]);
+    expect(investmentGaps(loan, 2027, today)).toEqual([]);
+  });
+
+  it('takes the payments month by month as filled in once a month of that year is, and not by a month of another year', () => {
+    const split = (months: InvestmentLedger['myLoanMonths']) =>
+      ledger({ ...complete, myInvestment: { ...details, loanMode: 'split', monthlyPayment: 500 }, myLoanMonths: months });
+    expect(investmentGaps(split([{ month: '2025-03', interest: 0, amortization: 300 }]), 2025, today)).toEqual([]);
+    expect(investmentGaps(split([{ month: '2024-12', interest: 100, amortization: 300 }]), 2025, today)).toEqual(['payments']);
+  });
+
+  it('asks for the share of the company’s loan when the flat has one and none is filled in', () => {
+    const share = ledger({ ...complete, myInvestment: { ...details, debtShare: 0 } });
+    expect(investmentGaps(share, 2025, today)).toEqual(['debtShare']);
+  });
+
+  it('with no loan and no share of the company’s loan, asks nothing of either', () => {
+    const none = ledger({
+      mySale,
+      myInvestment: { ...details, hasLoan: false, loanAmount: 0, hasDebtShare: false, debtShare: 0, monthlyPayment: 0 },
+    });
+    expect(investmentGaps(none, 2025, today)).toEqual([]);
+  });
+
+  it('takes a loan or a share of the company’s loan entered before the questions were asked as a yes', () => {
+    const before = ledger({
+      ...complete,
+      myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000, loanMode: 'monthly', monthlyPayment: 500 },
+    });
+    expect(investmentGaps(before, 2025, today)).toEqual([]);
+    // A payment, a balance or a month alone was a loan too; with nothing else, what was borrowed is asked for.
+    const payment = ledger({ mySale, myInvestment: { loanAmount: 0, marketValue: 1, debtShare: 0, loanMode: 'monthly', monthlyPayment: 500 } });
+    expect(investmentGaps(payment, 2026, today)).toEqual(['loanAmount', 'hasDebtShare']);
+    const balance = ledger({ mySale, myLoanYears: [{ year: 2026, balance: 1000 }] });
+    expect(investmentGaps(balance, 2026, today)).toEqual(['loanAmount', 'payments', 'hasDebtShare', 'marketValue']);
+    const month = ledger({ mySale, myLoanMonths: [{ month: '2026-01', interest: 10, amortization: 0 }] });
+    expect(investmentGaps(month, 2026, today)).toEqual(['loanAmount', 'payments', 'hasDebtShare', 'marketValue']);
+  });
+});
+
+describe('an investment without a loan or a share of the company’s loan', () => {
+  // Answered no, though a loan and a share were entered before: what is left of them is not counted.
+  const answeredNo = ledger({
+    mySale: { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 },
+    rents: [rent('2025-01', 800, '2025-01-02')],
+    myInvestment: {
+      hasLoan: false,
+      loanAmount: 80000,
+      hasDebtShare: false,
+      debtShare: 20000,
+      marketValue: 110000,
+      loanMode: 'split',
+      monthlyPayment: 500,
+    },
+    myLoanYears: [{ year: 2025, balance: 74000 }],
+    myLoanMonths: [{ month: '2025-01', interest: 1500, amortization: 2500 }],
+  });
+
+  it('pays the bank nothing and owes it nothing', () => {
+    const s = investmentSummary(answeredNo, 2025, today);
+    expect(s.year.loanPayments).toBe(0);
+    expect(s.year.cashFlow).toBe(800);
+    expect(s.year.loanBalance).toBeNull();
+    expect(s.loanAmount).toBe(0);
+    expect(s.loanNow).toBe(0);
+    expect(s.loanNowFrom).toBeNull();
+    expect(s.equityInvested).toBe(100000);
+    expect(s.equityNow).toBe(110000);
+  });
+
+  it('counts the yields on the price alone', () => {
+    expect(investmentSummary(answeredNo, 2025, today).debtFreePrice).toBe(100000);
   });
 });

@@ -64,7 +64,15 @@ async function sharedWithBob(): Promise<string> {
   return id;
 }
 
-const details = { loanAmount: 80000, marketValue: 112500.5, debtShare: 18000, loanMode: 'monthly', monthlyPayment: 650 };
+const details = {
+  hasLoan: true,
+  loanAmount: 80000,
+  marketValue: 112500.5,
+  hasDebtShare: true,
+  debtShare: 18000,
+  loanMode: 'monthly',
+  monthlyPayment: 650,
+};
 
 async function saveDetails(as: Session, id: string, body: unknown = details) {
   signIn(as);
@@ -91,9 +99,9 @@ describe('the loan and value of an owner’s own investment', () => {
 
   it('is changed by saving again, and keeps nothing once both are emptied', async () => {
     const id = await createApartment(alice);
-    await saveDetails(alice, id);
+    await saveDetails(alice, id, { ...details, hasLoan: null, hasDebtShare: null });
 
-    const none = { loanAmount: 0, marketValue: 0, debtShare: 0, loanMode: 'monthly', monthlyPayment: 0 };
+    const none = { hasLoan: null, loanAmount: 0, marketValue: 0, hasDebtShare: null, debtShare: 0, loanMode: 'monthly', monthlyPayment: 0 };
     await saveDetails(alice, id, { ...none, marketValue: 99000 });
     expect((await view(alice, id)).myInvestment).toEqual({ ...none, marketValue: 99000 });
 
@@ -106,9 +114,26 @@ describe('the loan and value of an owner’s own investment', () => {
     await saveDetails(alice, id, { ...none, loanMode: 'split' });
     expect((await view(alice, id)).myInvestment).toEqual({ ...none, loanMode: 'split' });
 
+    // An answer alone is kept too: no loan, or no share of the company's loan, is not the same as not answered.
+    await saveDetails(alice, id, { ...none, hasLoan: false });
+    expect((await view(alice, id)).myInvestment).toEqual({ ...none, hasLoan: false });
+    await saveDetails(alice, id, { ...none, hasLoan: false, hasDebtShare: false });
+    expect((await view(alice, id)).myInvestment).toEqual({ ...none, hasLoan: false, hasDebtShare: false });
+
     await saveDetails(alice, id, none);
     expect((await view(alice, id)).myInvestment).toBeNull();
     expect(await db.query('select 1 from investments')).toEqual([]);
+  });
+
+  it('keeps the answers when a page that does not ask the questions yet saves over them', async () => {
+    const id = await createApartment(alice);
+    await saveDetails(alice, id, { ...details, hasLoan: true, hasDebtShare: false, debtShare: 0 });
+
+    // An app still open from before the questions sends the amounts alone.
+    const { hasLoan: _l, hasDebtShare: _d, ...amounts } = details;
+    await saveDetails(alice, id, { ...amounts, debtShare: 0, marketValue: 120000 });
+
+    expect((await view(alice, id)).myInvestment).toEqual({ ...details, hasDebtShare: false, debtShare: 0, marketValue: 120000 });
   });
 
   it('refuses amounts below zero or with fractions of a cent, a missing amount and unknown fields', async () => {
@@ -123,10 +148,12 @@ describe('the loan and value of an owner’s own investment', () => {
       saveDetails(alice, id, { ...details, monthlyPayment: 650.001 }),
       saveDetails(alice, id, { ...details, monthlyInterest: 210 }),
       saveDetails(alice, id, { ...details, loanMode: 'yearly' }),
+      saveDetails(alice, id, { ...details, hasLoan: 'yes' }),
+      saveDetails(alice, id, { ...details, hasDebtShare: 0 }),
       saveDetails(alice, id, '{oops'),
     ]);
 
-    expect(refused.map((r) => r.status)).toEqual([400, 400, 400, 400, 400, 400, 400, 400, 400]);
+    expect(refused.map((r) => r.status)).toEqual([400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400]);
     expect(await db.query('select 1 from investments')).toEqual([]);
   });
 });
@@ -137,8 +164,10 @@ it('takes a save without the company’s loan share, from a page that does not a
   expect((await saveDetails(alice, id, { loanAmount: 80000, marketValue: 0 })).status).toBe(200);
 
   expect((await view(alice, id)).myInvestment).toEqual({
+    hasLoan: null,
     loanAmount: 80000,
     marketValue: 0,
+    hasDebtShare: null,
     debtShare: 0,
     loanMode: 'monthly',
     monthlyPayment: 0,

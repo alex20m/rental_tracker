@@ -193,15 +193,68 @@ function purchasePriceOf(ledger: InvestmentLedger): { price: number; date: strin
   };
 }
 
-/** The owner's loan as entered, for ./loan. */
+/**
+ * Whether the owner has a loan for the flat: as they answered, or, before the
+ * question was asked, yes when they entered any of one; null while not known.
+ */
+export function hasLoanOf(ledger: InvestmentLedger): boolean | null {
+  const d = ledger.myInvestment;
+  if (typeof d?.hasLoan === 'boolean') return d.hasLoan;
+  const entered =
+    (d !== null && (d.loanAmount > 0 || d.monthlyPayment > 0)) || ledger.myLoanYears.length > 0 || ledger.myLoanMonths.length > 0;
+  return entered || null;
+}
+
+/**
+ * Whether the flat had a share of the housing company's loan at the purchase:
+ * as answered, or, before the question was asked, yes when one was entered.
+ */
+export function hasDebtShareOf(ledger: InvestmentLedger): boolean | null {
+  const d = ledger.myInvestment;
+  if (typeof d?.hasDebtShare === 'boolean') return d.hasDebtShare;
+  return (d?.debtShare ?? 0) > 0 || null;
+}
+
+/** The owner's loan as entered, for ./loan: none at all when they answered they have none, whatever is left of one. */
 function loanOf(ledger: InvestmentLedger): LoanInput {
+  const purchaseDate = purchasePriceOf(ledger).date;
+  if (hasLoanOf(ledger) === false) return { purchaseDate, mode: 'monthly', monthlyPayment: 0, months: [], years: [] };
   return {
-    purchaseDate: purchasePriceOf(ledger).date,
+    purchaseDate,
     mode: ledger.myInvestment?.loanMode ?? 'monthly',
     monthlyPayment: ledger.myInvestment?.monthlyPayment ?? 0,
     months: ledger.myLoanMonths,
     years: ledger.myLoanYears,
   };
+}
+
+/**
+ * What the owner has not filled in that the figures of `year` need, in the
+ * order the form asks for it. A question not answered is missing; a loan
+ * answered no asks for nothing more, and nor does a flat without a share of
+ * the company's loan. The balance on 31 December is asked for only once the
+ * year is over (it is on the bank's annual statement), and the loan's
+ * balance and payments only in a year the flat was owned in.
+ */
+export type InvestmentGap = 'hasLoan' | 'loanAmount' | 'balance' | 'payments' | 'hasDebtShare' | 'debtShare' | 'marketValue';
+
+export function investmentGaps(ledger: InvestmentLedger, year: number, today: Date = new Date()): InvestmentGap[] {
+  const gaps: InvestmentGap[] = [];
+  const d = ledger.myInvestment;
+  const hasLoan = hasLoanOf(ledger);
+  if (hasLoan === null) gaps.push('hasLoan');
+  if (hasLoan) {
+    const loan = loanOf(ledger);
+    const owned = loanMonthsOf(ledger, year, today).length > 0;
+    if (!d?.loanAmount) gaps.push('loanAmount');
+    if (owned && year < today.getFullYear() && loanYear(loan, year, today).balance === null) gaps.push('balance');
+    if (owned && loanYear(loan, year, today).payments === 0) gaps.push('payments');
+  }
+  const hasDebtShare = hasDebtShareOf(ledger);
+  if (hasDebtShare === null) gaps.push('hasDebtShare');
+  if (hasDebtShare && !d?.debtShare) gaps.push('debtShare');
+  if (!d?.marketValue) gaps.push('marketValue');
+  return gaps;
 }
 
 /** The months of `year` the owner paid their loan in, by number: the ones to fill in month by month. */
@@ -258,11 +311,11 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
   ) as unknown as InvestmentFlows;
 
   const invested = round2(price + ledger.acquisitionCosts.reduce((a, c) => a + c.amount, 0));
-  const debtFreePrice = round2(price + (ledger.myInvestment?.debtShare ?? 0));
+  const debtFreePrice = round2(price + (hasDebtShareOf(ledger) === false ? 0 : (ledger.myInvestment?.debtShare ?? 0)));
   const transferTax = round2(ledger.acquisitionCosts.filter((c) => c.kind === 'transfer_tax').reduce((a, c) => a + c.amount, 0));
   // The year's figures as a whole year's, by the months logged: a part year, or one still going, then compares.
   const yearly = (n: number) => (current.monthsLogged ? (n * 12) / current.monthsLogged : 0);
-  const loanAmount = ledger.myInvestment?.loanAmount ?? 0;
+  const loanAmount = hasLoanOf(ledger) === false ? 0 : (ledger.myInvestment?.loanAmount ?? 0);
   const equityInvested = round2(invested - loanAmount);
   const marketValue = ledger.myInvestment?.marketValue || null;
   // The latest balance entered; with none yet, what was borrowed is what is owed.

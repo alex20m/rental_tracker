@@ -136,8 +136,12 @@ export const salePatchSchema = z.union([purchaseSchema, saleSchema]);
 /** An owner's own loan at the purchase and their estimate of what their part is worth; 0 is "not given". */
 export const investmentSchema = z
   .object({
+    /** Whether the owner has a loan for the flat; null while not answered, and a page that does not ask sends none. */
+    hasLoan: z.boolean().nullable().default(null),
     loanAmount: money,
     marketValue: money,
+    /** Whether the flat had a share of the housing company's loan; null while not answered. */
+    hasDebtShare: z.boolean().nullable().default(null),
     /** The flat's share of the housing company's loan; a page that does not ask for it yet sends none. */
     debtShare: money.default(0),
     /** How the loan's payments are entered: the same every month, or interest and repayment month by month. */
