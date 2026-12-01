@@ -17,6 +17,7 @@
 import type { Page, Route } from '@playwright/test';
 import type { AcquisitionCost, ApartmentSettings, ApartmentView, CostEntry, LoanYearSave, Owner, PendingInvite, RecurringEntry } from '../lib/domain/types';
 import { nextMonth, repeatDay } from '../lib/domain/recurring';
+import type { Repeat } from '../lib/client/api';
 import { defaultSettings } from '../lib/domain/types';
 
 export const ME = { userId: 'usr_me', email: 'me@example.test' };
@@ -232,10 +233,10 @@ export class FakeApi {
     if (sub === 'rents' && subId) {
       apt.rents = apt.rents.filter((r) => r.month !== subId);
       if (method === 'PUT') {
-        const { repeatMonthly, ...rent } = body as Omit<ApartmentView['rents'][number], 'month'> & { repeatMonthly?: boolean };
+        const { repeatMonthly, repeatDayOfMonth, ...rent } = body as Omit<ApartmentView['rents'][number], 'month'> & Repeat;
         apt.rents.push({ month: subId, ...rent });
         if (repeatMonthly && rent.status === 'paid' && !apt.recurring.some((r) => r.kind === 'rent')) {
-          apt.recurring.push({ id: uuid(), kind: 'rent', description: '', amount: rent.amount, dayOfMonth: repeatDay(rent.receivedDate), nextMonth: nextMonth(subId) });
+          apt.recurring.push({ id: uuid(), kind: 'rent', description: '', amount: rent.amount, dayOfMonth: repeatDayOfMonth ?? repeatDay(rent.receivedDate), nextMonth: nextMonth(subId) });
         }
       }
       return ok;
@@ -264,7 +265,7 @@ export class FakeApi {
     }
     if (sub === 'costs') {
       if (!subId && method === 'POST') {
-        const { repeatMonthly, ...entry } = body as Omit<CostEntry, 'id' | 'hasReceipt'> & { repeatMonthly?: boolean };
+        const { repeatMonthly, repeatDayOfMonth, ...entry } = body as Omit<CostEntry, 'id' | 'hasReceipt'> & Repeat;
         const cost: CostEntry = { id: uuid(), ...entry, hasReceipt: false };
         apt.costs.push(cost);
         if (repeatMonthly) {
@@ -274,7 +275,7 @@ export class FakeApi {
             category: cost.category,
             description: cost.description,
             amount: cost.amount,
-            dayOfMonth: repeatDay(cost.date),
+            dayOfMonth: repeatDayOfMonth ?? repeatDay(cost.date),
             nextMonth: nextMonth(cost.date.slice(0, 7)),
           });
         }

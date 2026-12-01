@@ -6,11 +6,12 @@ import { CATEGORIES, COST_CATEGORIES } from '@/lib/domain/types';
 import { api, compressImage } from '@/lib/client/api';
 import { computeTax, deductionOf, eur, improvementYears, mileageAmount } from '@/lib/domain/tax';
 import { rulesFor } from '@/lib/domain/taxRules';
-import { RECURRING_CATEGORIES, nextMonth, repeatDay } from '@/lib/domain/recurring';
-import { monthTitle, shortDate } from '@/lib/ui/format';
+import { RECURRING_CATEGORIES } from '@/lib/domain/recurring';
+import { shortDate } from '@/lib/ui/format';
 import { ruleParams } from '@/lib/ui/ruleParams';
 import { useI18n } from '@/components/I18nProvider';
 import { ErrorNote, Icon, Info, Label, Money, PhotoLinks, Sheet, Switch } from '@/components/ui';
+import { NO_REPEAT, RepeatMonthly, repeatDayOf, type RepeatChoice } from '@/components/RepeatMonthly';
 
 const todayIso = () => {
   const d = new Date();
@@ -215,7 +216,7 @@ function CostForm({
   const [spreadYears, setSpreadYears] = useState(cost?.spreadYears ?? rules.improvement.maxYears);
   const [newImage, setNewImage] = useState<string>();
   const [removeImage, setRemoveImage] = useState(false);
-  const [repeat, setRepeat] = useState(false);
+  const [repeat, setRepeat] = useState<RepeatChoice>(NO_REPEAT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -250,10 +251,10 @@ function CostForm({
   const save = () =>
     run(async () => {
       const entry = { date, category, description: description.trim(), amount: Number(amount), spreadYears };
-      const repeatMonthly = !cost && repeats && repeat;
+      const repeatMonthly = !cost && repeats && repeat.on;
       const id = cost
         ? (await api.updateCost(apt.id, cost.id, entry), cost.id)
-        : (await api.createCost(apt.id, repeatMonthly ? { ...entry, repeatMonthly } : entry)).id;
+        : (await api.createCost(apt.id, repeatMonthly ? { ...entry, repeatMonthly, repeatDayOfMonth: repeatDay! } : entry)).id;
       if (newImage) await api.putReceipt(apt.id, id, newImage);
       else if (removeImage && cost?.hasReceipt) await api.deleteReceipt(apt.id, id);
     });
@@ -263,6 +264,7 @@ function CostForm({
   const cat = CATEGORIES[category];
   // Only a new cost can start repeating, and only one that is paid in full the year it falls.
   const repeats = !cost && RECURRING_CATEGORIES.includes(category);
+  const repeatDay = repeatDayOf(repeat, date);
   const how = deductionOf({ category, amount: Number(amount), spreadYears, date }, apt.settings);
   const params = { ...ruleParams(costYear, lang), year: costYear };
   // Only an improvement of a flat is spread over years; a property's joins the building's cost.
@@ -424,14 +426,7 @@ function CostForm({
         </div>
       )}
 
-      {repeats && (
-        <div style={{ marginTop: 12 }}>
-          <Switch checked={repeat} onChange={setRepeat}>
-            {t('recurring.repeat')}
-          </Switch>
-          {repeat && <p className="msg">{t('recurring.repeatInfo', { day: repeatDay(date), month: monthTitle(nextMonth(date.slice(0, 7)), lang) })}</p>}
-        </div>
-      )}
+      {repeats && <RepeatMonthly id="cost-repeat-day" paidOn={date} month={date.slice(0, 7)} value={repeat} onChange={setRepeat} />}
 
       <ErrorNote message={error} />
       <div className="sheet-foot">
@@ -445,7 +440,7 @@ function CostForm({
             {t('common.cancel')}
           </button>
         )}
-        <button className="btn primary" onClick={save} disabled={!(Number(amount) > 0 && date && validYears) || busy}>
+        <button className="btn primary" onClick={save} disabled={!(Number(amount) > 0 && date && validYears) || (repeats && repeat.on && repeatDay === null) || busy}>
           {t('common.save')}
         </button>
       </div>

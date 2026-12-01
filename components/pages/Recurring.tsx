@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ApartmentView, CostCategory, RecurringEntry } from '@/lib/domain/types';
-import { RECURRING_CATEGORIES } from '@/lib/domain/recurring';
+import { RECURRING_CATEGORIES, parseDayOfMonth } from '@/lib/domain/recurring';
 import { api } from '@/lib/client/api';
 import { eur } from '@/lib/domain/tax';
 import { monthTitle } from '@/lib/ui/format';
@@ -87,7 +87,7 @@ function RecurringForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const validDay = Number.isInteger(Number(day)) && Number(day) >= 1 && Number(day) <= 28;
+  const validDay = parseDayOfMonth(day) !== null;
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);

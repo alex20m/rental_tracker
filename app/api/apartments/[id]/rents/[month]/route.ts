@@ -7,7 +7,12 @@ export async function PUT(request: Request, { params }: Params<'id' | 'month'>):
     if (!monthSchema.safeParse(month).success) return json({ error: 'Month must be YYYY-MM and not in the future' }, 400);
     const body = await parseBody(request, newRentSchema);
     if (!body.ok) return body.response;
-    return (await store.putRent(session.userId, id, month, body.value, { repeat: body.value.repeatMonthly })) ? json({ ok: true }) : notFound();
+    return (await store.putRent(session.userId, id, month, body.value, {
+      repeat: body.value.repeatMonthly,
+      day: body.value.repeatDayOfMonth,
+    }))
+      ? json({ ok: true })
+      : notFound();
   });
 }
 
