@@ -94,8 +94,8 @@ export const sv: Record<MessageKey, string> = {
   'home.allSet': 'Redo för deklarationen {year}',
   'home.byMonth': 'Hyra och kostnader per månad',
   'home.chartLabel': 'Mottagen hyra {rent} och kostnader {costs} under {year}, per månad',
-  'home.barRent': '{month} hyra {amount}',
-  'home.barCosts': '{month} kostnader {amount}',
+  'home.chartYear': 'Hela {year}',
+  'home.barMonth': '{month}: hyra {rent}, kostnader {costs}',
   'home.occupancy': 'Uthyrningsgrad',
   'home.occupancyAbout': 'uthyrningsgrad',
   'home.occupancyInfo':

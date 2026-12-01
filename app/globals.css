@@ -343,13 +343,18 @@ a.btn.primary { color: var(--brand-ink); }
 
 /* ── Chart ── rent in green, costs in ink, on one baseline ── */
 .bars { display: flex; align-items: flex-end; gap: var(--space-xs); height: 96px; }
-.bars .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: var(--space-2xs); }
+.bars .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: var(--space-2xs); padding: 0; border: 0; background: none; }
 .bars .pair { display: flex; align-items: flex-end; gap: var(--space-3xs); width: 100%; height: 100%; border-bottom: 1px solid var(--line); }
 .bars .bar { flex: 1; border-radius: 3px 3px 0 0; background: var(--bar-rent); }
 .bars .bar.cost { background: var(--bar-cost); }
 .bars .lbl { font-size: var(--text-xs); color: var(--muted); }
 .bars .col.now .lbl { color: var(--text); font-weight: 600; }
-.legend { display: flex; gap: var(--space-md); margin-top: var(--space-sm); font-size: var(--text-sm); color: var(--muted); }
+/* A tapped month keeps its colour and the rest step back; its amounts are spelled out in the legend. */
+.bars .bar { transition: opacity var(--dur-short) var(--ease-out); }
+.bars.picked .col:not(.on) .bar { opacity: 0.35; }
+.bars .col.on .lbl, .bars .col:hover .lbl { color: var(--text); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); margin-top: var(--space-sm); font-size: var(--text-sm); color: var(--muted); }
+.legend .when { flex-basis: 100%; color: var(--text); font-weight: 600; }
 .legend i { display: inline-block; width: 10px; height: 10px; margin-right: var(--space-xs); border-radius: 2px; background: var(--bar-rent); }
 .legend i.cost { background: var(--bar-cost); }
 

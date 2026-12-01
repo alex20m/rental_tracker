@@ -223,7 +223,11 @@ column does not also have. Beside a column of cards, the bare summary starts
 - **Sale methods** (`.method`): the two ways of counting a gain, as trays in
   their card; the better one has a 2px ink outline.
 - **Chart:** rent and cost bars per month on one baseline; bars grow from it
-  on load.
+  on load. Each month is a button: a tap picks it, the other months' bars step
+  back to 35 % opacity, and the legend spells out its rent and costs; a second
+  tap goes back to the whole year, which the legend shows by default. The
+  legend's first line names what it is showing, so picking a month never
+  changes the card's height.
 - **Dialogs** (`Sheet`): the title stays put while the body scrolls; Escape,
   the backdrop and × close it, from the first frame it is on screen. The page
   behind holds still while one is open (the lock is on `<html>`, since the
@@ -299,6 +303,9 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-12:** The monthly chart can be tapped: a month's bars show its rent
+  and costs in the legend, which otherwise shows the whole year's. The bars had
+  only a hover title, which a phone never shows.
 - **2026-11:** The year picker opens its own list instead of the native one,
   which on an iPhone would not open again on a tap straight after closing.
 - **2026-11:** A date field on an iPhone shows its date on the left and on the
