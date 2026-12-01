@@ -63,10 +63,17 @@ const FILLED_IN: Record<InvestmentGap, string> = {
   marketValue: 'inv-value',
 };
 
-/** Takes the person to where a thing missing is filled in: its field, or a question's first answer. */
+/**
+ * Takes the person to where a thing missing is filled in: its field, or a
+ * question's first answer, brought to the middle of the screen with what it
+ * asks above it, and focused. It is scrolled to on purpose, not left to the
+ * focus: Safari on an iPhone does not reliably scroll to a button it focuses.
+ */
 function goTo(gap: InvestmentGap) {
   const target = document.getElementById(FILLED_IN[gap])!;
-  (target instanceof HTMLInputElement ? target : target.querySelector('button')!).focus();
+  const control = target instanceof HTMLInputElement ? target : target.querySelector('button')!;
+  control.scrollIntoView({ block: 'center' });
+  control.focus({ preventScroll: true });
 }
 
 /**
