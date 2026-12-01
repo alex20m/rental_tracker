@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { alert, section } from './nav';
+import { alert, pickYear, section } from './nav';
 
 type Page = import('@playwright/test').Page;
 type Locator = import('@playwright/test').Locator;
@@ -494,7 +494,7 @@ test.describe('the apartment as your investment', () => {
     // No balance filled in yet: what was borrowed, and said so.
     await expect(region(page, 'Value and return').locator('.kpi').nth(1)).toHaveText('Loan50 000 €At the purchase: no balance filled in yet');
 
-    await page.getByLabel('Tax year').selectOption('2026');
+    await pickYear(page, 2026);
     await expect(form(page)).toContainText('No months to fill in for 2026 yet.');
     await expect(form(page).locator('.loan-months')).toHaveCount(0);
     // A balance of zero filled in is a loan paid off, not one missing.
@@ -545,18 +545,18 @@ test.describe('the apartment as your investment', () => {
     await expect(region(page, 'Value and return').locator('.kpi').nth(1)).toHaveText('Loan50 000 €Balance 31.12.2024, filled in');
 
     // 2024 is offered only because the loan has a balance for it.
-    await page.getByLabel('Tax year').selectOption('2024');
+    await pickYear(page, 2024);
 
     await expect(page.getByLabel('Loan left 31.12.2024 (€)')).toHaveValue('50000');
     await expect(region(page, 'Income statement 2024')).toContainText('Loan left 31.12.2024, filled in50 000,00 €');
 
     await page.getByLabel('Loan left 31.12.2024 (€)').fill('1200');
-    await page.getByLabel('Tax year').selectOption('2025');
+    await pickYear(page, 2025);
     // Typed but not saved, for another year: gone, not carried over.
     await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('');
 
     // A year still to come has its balance, but no months behind it yet.
-    await page.getByLabel('Tax year').selectOption('2026');
+    await pickYear(page, 2026);
     await expect(page.getByLabel('Loan left 31.12.2026 (€)')).toHaveValue('49500');
     await expect(region(page, 'Income statement 2026')).toBeVisible();
     await expect(region(page, 'Income and costs 2026')).toHaveCount(0);
