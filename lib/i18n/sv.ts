@@ -721,7 +721,6 @@ export const sv: Record<MessageKey, string> = {
   'inv.computed.interest': 'Ränta {year}',
   'inv.computed.amortization': 'Amortering {year}',
   'inv.computed.payments': 'Lånebetalningar {year}',
-  'inv.computed.times': '{months} månader × {amount}',
   'inv.monthlyPayment': 'Månadsbetalning, ränta och amortering tillsammans (€)',
   'inv.row.payments': 'Lånebetalningar',
   'inv.row.paymentsInfo': 'Allt du betalade banken under året: månadsbetalningen gånger månaderna, eller räntan och amorteringen du fyllt i månad för månad.',

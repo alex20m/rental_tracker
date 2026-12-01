@@ -312,9 +312,9 @@ export default function Investment({ apt, year, onChanged }: Props) {
 
 /**
  * The viewer's own loan and estimated value, and the chosen year's loan:
- * everything here is filled in by them, and saved with one button; what is
- * worked out from it is shown apart, in a box of its own, as they type. The
- * loan's payments are filled in one of two ways (see ./loan). A balance left
+ * everything here is filled in by them, and saved with one button. The
+ * loan's payments are filled in one of two ways (see ./loan); month by month,
+ * the year's sums are shown apart, in a box of their own, as they type. A balance left
  * empty is not given, which is not the same as zero.
  */
 function LoanForm({ apt, year, onChanged }: Props) {
@@ -365,10 +365,9 @@ function LoanForm({ apt, year, onChanged }: Props) {
   // Months are saved only in the month-by-month way, which keeps the details too.
   const anythingKept = apt.myInvestment !== null || keptBalance !== null;
 
-  // Worked out from what is typed, before it is saved.
+  // Month by month, the year's sums, worked out from what is typed before it is saved.
   const interest = round2(monthly.reduce((a, m) => a + m.interest, 0));
   const amortization = round2(monthly.reduce((a, m) => a + m.amortization, 0));
-  const payments = mode === 'monthly' ? round2(details.monthlyPayment * owned.length) : round2(interest + amortization);
 
   const save = async () => {
     setBusy(true);
@@ -450,36 +449,29 @@ function LoanForm({ apt, year, onChanged }: Props) {
         </div>
       )}
 
-      <div className="computed" role="group" aria-label={t('inv.computed')}>
-        <p className="computed-head">{t('inv.computed')}</p>
-        {mode === 'split' && (
-          <>
-            <div className="kv">
-              <span>{t('inv.computed.interest', { year })}</span>
-              <span className="num">
-                <output>{eur(interest)}</output>
-              </span>
-            </div>
-            <div className="kv">
-              <span>{t('inv.computed.amortization', { year })}</span>
-              <span className="num">
-                <output>{eur(amortization)}</output>
-              </span>
-            </div>
-          </>
-        )}
-        <div className="kv sum">
-          <span>
-            {t('inv.computed.payments', { year })}
-            {mode === 'monthly' && (
-              <small>{t('inv.computed.times', { months: owned.length, amount: eur(details.monthlyPayment) })}</small>
-            )}
-          </span>
-          <span className="num">
-            <output>{eur(payments)}</output>
-          </span>
+      {mode === 'split' && (
+        <div className="computed" role="group" aria-label={t('inv.computed')}>
+          <p className="computed-head">{t('inv.computed')}</p>
+          <div className="kv">
+            <span>{t('inv.computed.interest', { year })}</span>
+            <span className="num">
+              <output>{eur(interest)}</output>
+            </span>
+          </div>
+          <div className="kv">
+            <span>{t('inv.computed.amortization', { year })}</span>
+            <span className="num">
+              <output>{eur(amortization)}</output>
+            </span>
+          </div>
+          <div className="kv sum">
+            <span>{t('inv.computed.payments', { year })}</span>
+            <span className="num">
+              <output>{eur(round2(interest + amortization))}</output>
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       <ErrorNote message={error} />
       <div className="form-foot">

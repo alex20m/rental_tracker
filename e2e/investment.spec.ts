@@ -263,10 +263,8 @@ test.describe('the apartment as your investment', () => {
     await expect(form(page).getByRole('radio', { name: 'Same every month' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByLabel(MONTHLY)).toHaveValue('500');
     await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('74000');
-    // What the app works out sits apart from the fields, and is not one.
-    const computed = form(page).getByRole('group', { name: 'Worked out' });
-    await expect(computed.locator('.kv')).toHaveText(['Loan payments 202512 months × 500,00 €6 000,00 €']);
-    await expect(computed.getByRole('spinbutton')).toHaveCount(0);
+    // Paid the same every month, there is nothing to work out in the form: the statement has the year's payments.
+    await expect(form(page).getByRole('group', { name: 'Worked out' })).toHaveCount(0);
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
     await expect(save(page)).toBeDisabled();
   });
@@ -373,8 +371,6 @@ test.describe('the apartment as your investment', () => {
     await page.getByLabel('Estimated value now (€)').fill('120000');
     await page.getByLabel('Share of the company’s loan at purchase (€)').fill('15000');
     await page.getByLabel(MONTHLY).fill('650');
-    // Worked out as it is typed, before anything is saved.
-    await expect(form(page).getByRole('group', { name: 'Worked out' })).toContainText('12 months × 650,00 €7 800,00 €');
     await page.getByLabel('Loan left 31.12.2025 (€)').fill('77000.5');
     await save(page).click();
 
@@ -425,11 +421,10 @@ test.describe('the apartment as your investment', () => {
     await page.getByLabel('Repayment January 2025 (€)').fill('400');
     await page.getByLabel('Interest February 2025 (€)').fill('205.5');
 
-    await expect(form(page).getByRole('group', { name: 'Worked out' }).locator('.kv')).toHaveText([
-      'Interest 2025415,50 €',
-      'Repayment 2025400,00 €',
-      'Loan payments 2025815,50 €',
-    ]);
+    // Worked out as it is typed, before anything is saved, apart from the fields and not one of them.
+    const computed = form(page).getByRole('group', { name: 'Worked out' });
+    await expect(computed.locator('.kv')).toHaveText(['Interest 2025415,50 €', 'Repayment 2025400,00 €', 'Loan payments 2025815,50 €']);
+    await expect(computed.getByRole('spinbutton')).toHaveCount(0);
     await save(page).click();
 
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
@@ -458,6 +453,7 @@ test.describe('the apartment as your investment', () => {
     // Back to the same every month: only that is saved, and the months stay for the day the way is changed back.
     api.calls.length = 0;
     await form(page).getByRole('radio', { name: 'Same every month' }).click();
+    await expect(computed).toHaveCount(0);
     await page.getByLabel(MONTHLY).fill('650');
     await save(page).click();
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();

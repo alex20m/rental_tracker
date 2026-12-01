@@ -328,6 +328,10 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-12:** The loan form's "Worked out" box shows only when the
+  payments are filled in month by month, where it sums the months; paid the
+  same every month, there is nothing to sum, and the statement has the
+  year's payments.
 - **2026-12:** The investment page cut down: the opening keeps four key
   figures, the statement loses the net operating income and the financing
   row, and the "more key figures" and "since the purchase" cards are gone.
