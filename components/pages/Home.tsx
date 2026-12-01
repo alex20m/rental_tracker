@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { ApartmentView } from '@/lib/domain/types';
 import { computeTax, deductionOf, deductionsOf, eur, ownerShare } from '@/lib/domain/tax';
 import { buildChecklist } from '@/lib/domain/checklist';
@@ -27,6 +28,8 @@ type Props = {
 export default function Home({ apt, year, account, scope, onScope, go }: Props) {
   const i18n = useI18n();
   const { t, lang } = i18n;
+  // The month whose amounts the chart spells out; null spells out the whole year.
+  const [picked, setPicked] = useState<number | null>(null);
   const tax = computeTax(apt, year);
   const mine = ownerShare(tax, apt.mySharePct);
   const shared = apt.mySharePct !== 100;
@@ -49,7 +52,10 @@ export default function Home({ apt, year, account, scope, onScope, go }: Props) 
     if (c.date.startsWith(y) && deductionOf(c, apt.settings) !== 'none')
       costByMonth[Number(c.date.slice(5, 7)) - 1]! += c.amount * part;
   });
+  const rentTotal = rentByMonth.reduce((a, b) => a + b, 0);
+  const costTotal = costByMonth.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...rentByMonth, ...costByMonth);
+  const monthOf = (i: number) => monthTitle(`${y}-${String(i + 1).padStart(2, '0')}`, lang);
   const now = new Date();
   const currentMonth = now.getFullYear() === year ? now.getMonth() : -1;
   // A year is declared the spring after it ends: until then there is nothing to prepare.
@@ -162,46 +168,49 @@ export default function Home({ apt, year, account, scope, onScope, go }: Props) 
           <section className="panel">
             <Heading>{t('home.byMonth')}</Heading>
             <div
-              className="bars"
-              role="img"
+              className={'bars' + (picked === null ? '' : ' picked')}
+              role="group"
               aria-label={t('home.chartLabel', {
-                rent: eur(rentByMonth.reduce((a, b) => a + b, 0)),
-                costs: eur(costByMonth.reduce((a, b) => a + b, 0)),
+                rent: eur(rentTotal),
+                costs: eur(costTotal),
                 year,
               })}
             >
               {monthsShort(lang).map((m, i) => (
-                <div className={'col' + (i === currentMonth ? ' now' : '')} key={m}>
-                  <div className="pair">
-                    <div
-                      className="bar"
-                      style={{ height: `${(rentByMonth[i]! / max) * 100}%` }}
-                      title={t('home.barRent', {
-                        month: m,
-                        amount: eur(rentByMonth[i]!),
-                      })}
-                    />
-                    <div
-                      className="bar cost"
-                      style={{ height: `${(costByMonth[i]! / max) * 100}%` }}
-                      title={t('home.barCosts', {
-                        month: m,
-                        amount: eur(costByMonth[i]!),
-                      })}
-                    />
-                  </div>
-                  <div className="lbl">{m[0]}</div>
-                </div>
+                <button
+                  type="button"
+                  className={'col' + (i === currentMonth ? ' now' : '') + (i === picked ? ' on' : '')}
+                  key={m}
+                  aria-pressed={i === picked}
+                  aria-label={t('home.barMonth', {
+                    month: monthOf(i),
+                    rent: eur(rentByMonth[i]!),
+                    costs: eur(costByMonth[i]!),
+                  })}
+                  // A second tap on the same month goes back to the whole year.
+                  onClick={() => setPicked(i === picked ? null : i)}
+                >
+                  <span className="pair">
+                    <span className="bar" style={{ height: `${(rentByMonth[i]! / max) * 100}%` }} />
+                    <span className="bar cost" style={{ height: `${(costByMonth[i]! / max) * 100}%` }} />
+                  </span>
+                  <span className="lbl">{m[0]}</span>
+                </button>
               ))}
             </div>
-            <div className="legend">
+            <div className="legend" role="status">
+              <span className="when">
+                {picked === null
+                  ? t('home.chartYear', { year })
+                  : monthOf(picked)}
+              </span>{' '}
               <span>
                 <i />
-                {t('common.rent')}
-              </span>
+                {t('common.rent')} <span className="num">{eur(picked === null ? rentTotal : rentByMonth[picked]!)}</span>
+              </span>{' '}
               <span>
                 <i className="cost" />
-                {t('common.costs')}
+                {t('common.costs')} <span className="num">{eur(picked === null ? costTotal : costByMonth[picked]!)}</span>
               </span>
             </div>
           </section>

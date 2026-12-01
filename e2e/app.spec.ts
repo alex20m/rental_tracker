@@ -140,10 +140,10 @@ test.describe('home', () => {
     await expect(page.getByText(`Rental loss ${YEAR}`)).toBeVisible();
     await expect(netIncome(page)).toHaveText('−189,60 €');
     // The chart shows the same part as the figures above it: 60 % of 2 400 and of 216.
-    await expect(page.getByRole('img', { name: `Rent received 1 440,00 € and costs 129,60 € in ${YEAR}, by month` })).toBeVisible();
+    await expect(page.getByRole('group', { name: `Rent received 1 440,00 € and costs 129,60 € in ${YEAR}, by month` })).toBeVisible();
     await page.getByRole('radio', { name: 'Whole apartment' }).click();
     await expect(netIncome(page)).toHaveText('−316,00 €');
-    await expect(page.getByRole('img', { name: `Rent received 2 400,00 € and costs 216,00 € in ${YEAR}, by month` })).toBeVisible();
+    await expect(page.getByRole('group', { name: `Rent received 2 400,00 € and costs 216,00 € in ${YEAR}, by month` })).toBeVisible();
     await page.getByRole('radio', { name: 'Your share (60 %)' }).click();
     await expect(netIncome(page)).toHaveText('−189,60 €');
   });
@@ -238,7 +238,7 @@ test.describe('home', () => {
     await page.clock.setFixedTime(new Date(`${YEAR}-12-31T23:30:00`));
     await page.goto('/');
 
-    await expect(page.getByRole('img', { name: `Rent received 9 600,00 € and costs 0,00 € in ${YEAR}, by month` })).toBeVisible();
+    await expect(page.getByRole('group', { name: `Rent received 9 600,00 € and costs 0,00 € in ${YEAR}, by month` })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'To do' })).toHaveCount(0);
     await expect(page.getByText(`Ready for the ${YEAR} declaration`)).toHaveCount(0);
     await expect(page.getByRole('button', { name: `Prepare the ${YEAR} declaration` })).toHaveCount(0);
@@ -264,11 +264,41 @@ test.describe('home', () => {
     await expect(page.getByRole('heading', { name: 'Months' })).toBeVisible();
   });
 
+  test("shows a month's rent and costs on a tap of its bars, in the same part as the figures above", async ({ page, api }) => {
+    coOwned(api);
+    await page.goto('/');
+
+    const chart = page.getByRole('group', { name: /^Rent received/ });
+    const readout = page.locator('.panel').filter({ has: chart }).getByRole('status');
+    await expect(readout).toHaveText(`All of ${YEAR} Rent 1 440,00 € Costs 129,60 €`);
+
+    // March: 800 rent and 96 insurance; the financing charge is not deductible. The viewer's 60 %.
+    const march = chart.getByRole('button', { name: `March ${YEAR}: rent 480,00 €, costs 57,60 €` });
+    await march.click();
+    await expect(march).toHaveAttribute('aria-pressed', 'true');
+    await expect(readout).toHaveText(`March ${YEAR} Rent 480,00 € Costs 57,60 €`);
+
+    // The month stays picked when the figures switch to the whole apartment, and its bars say the whole amounts.
+    await page.getByRole('radio', { name: 'Whole apartment' }).click();
+    const wholeMarch = chart.getByRole('button', { name: `March ${YEAR}: rent 800,00 €, costs 96,00 €` });
+    await expect(wholeMarch).toHaveAttribute('aria-pressed', 'true');
+    await expect(readout).toHaveText(`March ${YEAR} Rent 800,00 € Costs 96,00 €`);
+
+    const february = chart.getByRole('button', { name: `February ${YEAR}: rent 800,00 €, costs 120,00 €` });
+    await february.click();
+    await expect(wholeMarch).toHaveAttribute('aria-pressed', 'false');
+    await expect(readout).toHaveText(`February ${YEAR} Rent 800,00 € Costs 120,00 €`);
+
+    await february.click();
+    await expect(february).toHaveAttribute('aria-pressed', 'false');
+    await expect(readout).toHaveText(`All of ${YEAR} Rent 2 400,00 € Costs 216,00 €`);
+  });
+
   test('describes the year in the chart, and holds back the declaration while there is still something to fix', async ({ page, api }) => {
     api.addApartment({ name: 'Flat' }, ledger());
     await page.goto('/');
 
-    await expect(page.getByRole('img', { name: `Rent received 2 400,00 € and costs 216,00 € in ${YEAR}, by month` })).toBeVisible();
+    await expect(page.getByRole('group', { name: `Rent received 2 400,00 € and costs 216,00 € in ${YEAR}, by month` })).toBeVisible();
     await expect(page.getByRole('button', { name: `Prepare the ${YEAR} declaration` })).toHaveCount(0);
   });
 

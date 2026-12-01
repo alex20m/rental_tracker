@@ -232,7 +232,11 @@ column does not also have. Beside a column of cards, the bare summary starts
 - **Sale methods** (`.method`): the two ways of counting a gain, as trays in
   their card; the better one has a 2px ink outline.
 - **Chart:** rent and cost bars per month on one baseline; bars grow from it
-  on load.
+  on load. Each month is a button: a tap picks it, the other months' bars step
+  back to 35 % opacity, and the legend spells out its rent and costs; a second
+  tap goes back to the whole year, which the legend shows by default. The
+  legend's first line names what it is showing, so picking a month never
+  changes the card's height.
 - **Investment page:** laid out like a rental investment dashboard, for a
   landlord rather than an analyst, and kept short: a figure appears once,
   and no term needs a course to read. The opening (bare, like any page's) has
@@ -344,6 +348,9 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-12:** The monthly chart can be tapped: a month's bars show its rent
+  and costs in the legend, which otherwise shows the whole year's. The bars had
+  only a hover title, which a phone never shows.
 - **2026-12:** The loan form's "Worked out" box shows only when the
   payments are filled in month by month, where it sums the months; paid the
   same every month, there is nothing to sum, and the statement has the

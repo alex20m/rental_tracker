@@ -94,8 +94,8 @@ export const fi: Record<MessageKey, string> = {
   'home.allSet': 'Valmis vuoden {year} veroilmoitukseen',
   'home.byMonth': 'Vuokrat ja kulut kuukausittain',
   'home.chartLabel': 'Saadut vuokrat {rent} ja kulut {costs} vuonna {year}, kuukausittain',
-  'home.barRent': '{month} vuokra {amount}',
-  'home.barCosts': '{month} kulut {amount}',
+  'home.chartYear': 'Koko vuosi {year}',
+  'home.barMonth': '{month}: vuokra {rent}, kulut {costs}',
   'home.occupancy': 'Vuokrausaste',
   'home.occupancyAbout': 'vuokrausaste',
   'home.occupancyInfo':

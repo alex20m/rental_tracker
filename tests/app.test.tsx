@@ -51,6 +51,9 @@ vi.mock('@/lib/client/api', () => {
   };
 });
 
+/** An exact accessible name, where any space may be one of the non-breaking ones Intl puts in amounts. */
+const named = (text: string) => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s') + '$');
+
 const paid = (month: string, amount = 700): RentEntry => ({
   month,
   status: 'paid',
@@ -450,6 +453,40 @@ describe('the home screen', () => {
     expect(jun.textContent).not.toMatch(/\+|0,00/);
   });
 
+  it('shows a month’s rent and costs when its bars are tapped, and the whole year’s again on a second tap', async () => {
+    const insurance: CostEntry = {
+      id: 'c1',
+      date: '2026-03-12',
+      category: 'insurance',
+      description: 'Home insurance',
+      amount: 89.5,
+      hasReceipt: false,
+    };
+    serve([view('a1', 'Alpha', { costs: [insurance] })]);
+    render(<RentalApp />);
+
+    const chart = await screen.findByRole('group', { name: named('Rent received 4 200,00 € and costs 89,50 € in 2026, by month') });
+    const readout = within(chart.parentElement!).getByRole('status');
+    const said = () => readout.textContent!.replace(/\s+/g, ' ');
+    expect(said()).toBe('All of 2026 Rent 4 200,00 € Costs 89,50 €');
+
+    const march = within(chart).getByRole('button', { name: named('March 2026: rent 700,00 €, costs 89,50 €') });
+    expect(march.getAttribute('aria-pressed')).toBe('false');
+    await user().click(march);
+    expect(march.getAttribute('aria-pressed')).toBe('true');
+    expect(said()).toBe('March 2026 Rent 700,00 € Costs 89,50 €');
+
+    // Another month replaces it: one month at a time.
+    const july = within(chart).getByRole('button', { name: named('July 2026: rent 0,00 €, costs 0,00 €') });
+    await user().click(july);
+    expect(march.getAttribute('aria-pressed')).toBe('false');
+    expect(said()).toBe('July 2026 Rent 0,00 € Costs 0,00 €');
+
+    await user().click(july);
+    expect(july.getAttribute('aria-pressed')).toBe('false');
+    expect(said()).toBe('All of 2026 Rent 4 200,00 € Costs 89,50 €');
+  });
+
   it('lists the apartment’s seven places, then the portfolio and the account, with history inside Tax rather than a place of its own', async () => {
     serve([view('a1', 'Alpha')]);
     render(<RentalApp />);
@@ -497,7 +534,7 @@ describe('the home screen', () => {
     serve([view('a1', 'Alpha', { rents: months })]);
     render(<RentalApp />);
 
-    await screen.findByRole('img', { name: /in 2026, by month/ });
+    await screen.findByRole('group', { name: /in 2026, by month/ });
     expect(screen.queryByRole('heading', { name: 'To do' })).toBeNull();
     expect(screen.queryByText('Ready for the 2026 declaration')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Prepare the 2026 declaration' })).toBeNull();
