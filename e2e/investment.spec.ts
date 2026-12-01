@@ -149,30 +149,59 @@ test.describe('the apartment as your investment', () => {
     });
   });
 
-  test('draws the rent and the costs month by month, a month in words when pointed at or focused', async ({ page, api }) => {
+  test('draws the rent and the costs month by month, a month picked with a tap and the year again with a second, as on Home', async ({ page, api }) => {
     api.addApartment({ name: 'Flat' }, bought);
     await openInvestment(page);
 
     const monthly = region(page, 'Income and costs 2025');
-    const readout = monthly.locator('.mc-readout');
-    await expect(readout).toHaveText('2025: rent 800,00 €, costs 200,00 €. Point at or tap a month.');
+    const chart = monthly.locator('.mc');
+    const readout = monthly.getByRole('status');
+    await expect(readout).toHaveText('All of 2025 Rental income 800,00 € Costs 200,00 €');
     await expect(monthly.locator('.mc-month')).toHaveCount(12);
     // January's rent is the tallest bar; March's repair a quarter of it.
     expect(await lengths(monthly.locator('.mc-month').nth(0).locator('i'), 'height')).toEqual([100, 0]);
     expect(await lengths(monthly.locator('.mc-month').nth(2).locator('i'), 'height')).toEqual([0, 25]);
 
-    const january = monthly.getByRole('button', { name: 'January 2025: rent 800,00 €, costs 0,00 €.' });
+    // Pointing at a month picks nothing: only a tap does, as on Home.
+    const january = monthly.getByRole('button', { name: 'January 2025: rent 800,00 €, costs 0,00 €' });
     await january.hover();
-    await expect(readout).toHaveText('January 2025: rent 800,00 €, costs 0,00 €.');
-    await expect(january).toHaveClass(/on/);
-    await page.mouse.move(0, 0);
-    await expect(readout).toHaveText('2025: rent 800,00 €, costs 200,00 €. Point at or tap a month.');
+    await expect(readout).toHaveText('All of 2025 Rental income 800,00 € Costs 200,00 €');
+    await expect(chart).not.toHaveClass(/picked/);
 
-    const march = monthly.getByRole('button', { name: 'March 2025: rent 0,00 €, costs 200,00 €.' });
-    await march.focus();
-    await expect(readout).toHaveText('March 2025: rent 0,00 €, costs 200,00 €.');
-    await march.blur();
-    await expect(readout).toHaveText('2025: rent 800,00 €, costs 200,00 €. Point at or tap a month.');
+    await january.click();
+    await expect(january).toHaveAttribute('aria-pressed', 'true');
+    await expect(readout).toHaveText('January 2025 Rental income 800,00 € Costs 0,00 €');
+    // The picked month keeps its colour and the others step back.
+    await expect(chart).toHaveClass(/picked/);
+    await expect(january.locator('i').first()).toHaveCSS('opacity', '1');
+    await expect(monthly.locator('.mc-month').nth(1).locator('i').first()).toHaveCSS('opacity', '0.35');
+    // Moving the pointer away keeps it.
+    await page.mouse.move(0, 0);
+    await expect(readout).toHaveText('January 2025 Rental income 800,00 € Costs 0,00 €');
+
+    // Another month replaces it: one month at a time.
+    const march = monthly.getByRole('button', { name: 'March 2025: rent 0,00 €, costs 200,00 €' });
+    await march.click();
+    await expect(january).toHaveAttribute('aria-pressed', 'false');
+    await expect(march).toHaveAttribute('aria-pressed', 'true');
+    await expect(readout).toHaveText('March 2025 Rental income 0,00 € Costs 200,00 €');
+
+    await march.click();
+    await expect(march).toHaveAttribute('aria-pressed', 'false');
+    await expect(chart).not.toHaveClass(/picked/);
+    await expect(readout).toHaveText('All of 2025 Rental income 800,00 € Costs 200,00 €');
+  });
+
+  test('goes back to the whole year when another year is looked at, with no month of it picked', async ({ page, api }) => {
+    api.addApartment({ name: 'Flat' }, bought);
+    await openInvestment(page);
+
+    await region(page, 'Income and costs 2025').getByRole('button', { name: /^March 2025/ }).click();
+    await pickYear(page, 2024);
+
+    const monthly = region(page, 'Income and costs 2024');
+    await expect(monthly.getByRole('status')).toHaveText('All of 2024 Rental income 800,00 € Costs 0,00 €');
+    await expect(monthly.getByRole('button', { pressed: true })).toHaveCount(0);
   });
 
   test('works the income statement out from the rent to the cash flow, with no tax in it', async ({ page, api }) => {
@@ -340,9 +369,7 @@ test.describe('the apartment as your investment', () => {
       'Loan payments0,00 €',
       'Cash flow0,00 €',
     ]);
-    await expect(region(page, 'Income and costs 2025').locator('.mc-readout')).toHaveText(
-      '2025: rent 0,00 €, costs 0,00 €. Point at or tap a month.',
-    );
+    await expect(region(page, 'Income and costs 2025').getByRole('status')).toHaveText('All of 2025 Rental income 0,00 € Costs 0,00 €');
     await expect(region(page, 'Costs by kind 2025')).toContainText('No costs logged this year.');
     await expect(region(page, 'Cash flow by year')).toHaveCount(0);
     await expect(page.getByLabel('Loan at the purchase (€)')).toHaveValue('');
@@ -351,7 +378,7 @@ test.describe('the apartment as your investment', () => {
   test.describe('in Swedish', () => {
     test.use({ locale: 'sv-SE' });
 
-    test('opens the sentence about a month with a capital, though Swedish writes the month in lower case', async ({ page, api }) => {
+    test('names a tapped month in Swedish, in lower case in the legend and with a capital where it opens the button’s name', async ({ page, api }) => {
       api.addApartment({ name: 'Flat' }, bought);
       await page.clock.setFixedTime(new Date(`${YEAR}-12-15T12:00:00`));
       await page.goto('/');
@@ -362,8 +389,9 @@ test.describe('the apartment as your investment', () => {
       await nav.getByRole('button', { name: 'Investering', exact: true }).click();
 
       const monthly = region(page, 'Intäkter och kostnader 2025');
-      await monthly.getByRole('button', { name: /^Januari 2025/ }).focus();
-      await expect(monthly.locator('.mc-readout')).toHaveText('Januari 2025: hyra 800,00 €, kostnader 0,00 €.');
+      await expect(monthly.getByRole('status')).toHaveText('Hela 2025 Hyresintäkter 800,00 € Kostnader 200,00 €');
+      await monthly.getByRole('button', { name: 'Januari 2025: hyra 800,00 €, kostnader 0,00 €', exact: true }).click();
+      await expect(monthly.getByRole('status')).toHaveText('januari 2025 Hyresintäkter 800,00 € Kostnader 0,00 €');
     });
   });
 
