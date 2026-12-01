@@ -109,6 +109,7 @@ describe('the checklist in another language', () => {
     myPurchaseHasPhoto: false,
     myInvestment: null,
     myLoanYears: [],
+    myLoanMonths: [],
     mySharePct: 100,
   };
 

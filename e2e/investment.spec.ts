@@ -8,6 +8,7 @@ type Locator = import('@playwright/test').Locator;
 const YEAR = 2025;
 
 const hero = (page: Page) => page.locator('.hero');
+const MONTHLY = 'Monthly payment, interest and repayment together (€)';
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const form = (page: Page) => region(page, 'Your loan and value');
 const save = (page: Page) => form(page).getByRole('button', { name: 'Save', exact: true });
@@ -37,8 +38,8 @@ const lengths = (marks: Locator, side: 'width' | 'height') =>
 
 /**
  * Bought in June 2024 for 100 000 € (120 000 € debt-free) with 80 000 € of loan, paid at 500 € a month: seven
- * months in 2024, and 6 300 € in 2025 as the bank's statement has it. 800 € of rent each year, a 200 € repair in
- * March 2025.
+ * months in 2024, twelve in 2025; the balances filled in from the bank's statements. 800 € of rent each year, a
+ * 200 € repair in March 2025.
  */
 const bought = {
   mySale: { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 },
@@ -46,10 +47,10 @@ const bought = {
     { id: 'tt', date: '2024-06-01', kind: 'transfer_tax' as const, description: '', amount: 1500, hasPhoto: false },
     { id: 'fee', date: '2024-06-01', kind: 'purchase_fees' as const, description: '', amount: 500, hasPhoto: false },
   ],
-  myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000, monthlyPayment: 500 },
+  myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000, loanMode: 'monthly' as const, monthlyPayment: 500 },
   myLoanYears: [
-    { year: 2024, payments: null, balance: 78000 },
-    { year: 2025, payments: 6300, balance: 74000 },
+    { year: 2024, balance: 78000 },
+    { year: 2025, balance: 74000 },
   ],
   rents: [
     { month: '2024-07', status: 'paid' as const, amount: 800, receivedDate: '2024-07-02', note: '' },
@@ -63,8 +64,8 @@ test.describe('the apartment as your investment', () => {
     api.addApartment({ name: 'Flat' }, bought);
     await openInvestment(page);
 
-    // 800 of rent less the 200 € repair; then 6 300 € to the bank.
-    await expect(page.getByTestId('cash-flow')).toHaveText('−5 700,00 €');
+    // 800 of rent less the 200 € repair; then 12 × 500 € to the bank.
+    await expect(page.getByTestId('cash-flow')).toHaveText('−5 400,00 €');
     await expect(page.getByTestId('cash-flow')).toHaveClass(/neg/);
     await expect(page.getByTestId('profit')).toHaveText('600,00 €');
     await expect(page.getByTestId('profit')).not.toHaveClass(/neg/);
@@ -131,9 +132,8 @@ test.describe('the apartment as your investment', () => {
 
       const top = (label: string) => page.getByLabel(label, { exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().top));
       // A label that takes two lines at this width still leaves its field level with the one beside it.
-      expect(await top('Lånesaldo 31.12.2025 (€)')).toBe(await top('Lånebetalningar 2025 (€)'));
       expect(await top('Andel av bolagslån vid köpet (€)')).toBe(await top('Lån vid köpet (€)'));
-      expect(await top('Uppskattat värde nu (€)')).toBe(await top('Månadsbetalning till banken (€)'));
+      expect(await top('Lånesaldo 31.12.2025 (€)')).toBe(await top('Uppskattat värde nu (€)'));
     });
   });
 
@@ -187,12 +187,13 @@ test.describe('the apartment as your investment', () => {
       'Running costs−200,00 €',
       'Net operating income600,00 €',
       'Profit before tax600,00 €',
-      'Loan payments−6 300,00 €',
-      'Cash flow−5 700,00 €',
-      'Loan left at the end of 202574 000,00 €',
+      'Loan payments−6 000,00 €',
+      'Cash flow−5 400,00 €',
+      // Filled in, and said so: nothing else in the statement is.
+      'Loan left 31.12.2025, filled in74 000,00 €',
     ]);
     const info = await openInfo(page, statement.getByRole('button', { name: 'About Loan payments' }));
-    await expect(info).toContainText('interest and repayment together');
+    await expect(info).toContainText('the monthly payment times the months, or the interest and repayment you filled in month by month');
   });
 
   test('gives more key figures: the cash flow a month, the debt coverage, the running costs’ share and the value growth', async ({ page, api }) => {
@@ -200,9 +201,9 @@ test.describe('the apartment as your investment', () => {
     await openInvestment(page);
 
     await expect(region(page, 'More key figures 2025').locator('.kpi')).toHaveText([
-      // −5 700 € over the twelve months of 2025.
-      'Cash flow a month−475 €',
-      // 600 € of net operating income against 6 300 € paid to the bank.
+      // −5 400 € over the twelve months of 2025.
+      'Cash flow a month−450 €',
+      // 600 € of net operating income against 6 000 € paid to the bank.
       'Debt service coverage0,1 ×',
       'Running cost ratio25 %',
       'Value growth10 %',
@@ -233,10 +234,10 @@ test.describe('the apartment as your investment', () => {
 
     const years = region(page, 'Cash flow by year');
     // 2024: 800 € of rent less seven months at 500 €.
-    await expect(years.locator('.pc-labels li')).toHaveText(['2024−2 700 €', '2025−5 700 €']);
-    await expect(years.locator('.pc-labels li.now')).toHaveText('2025−5 700 €');
+    await expect(years.locator('.pc-labels li')).toHaveText(['2024−2 700 €', '2025−5 400 €']);
+    await expect(years.locator('.pc-labels li.now')).toHaveText('2025−5 400 €');
     await expect(years.locator('.pc-col i').first()).toHaveClass(/down/);
-    await expect(years.locator('.kv')).toHaveText('In all 2024–2025−8 400,00 €');
+    await expect(years.locator('.kv')).toHaveText('In all 2024–2025−8 100,00 €');
   });
 
   test('sets the value against the loan, with what is yours and the returns on your own money', async ({ page, api }) => {
@@ -248,10 +249,11 @@ test.describe('the apartment as your investment', () => {
     expect(await value.locator('.equity i.quiet').evaluate((e) => (e as HTMLElement).style.width)).toBe('67.3%');
     await expect(value.locator('.kpi')).toHaveText([
       'Estimated value110 000 €',
-      'Loan74 000 €',
+      // Where the figure comes from: the balance filled in, not worked out.
+      'Loan74 000 €Balance 31.12.2025, filled in',
       'Loan to value67,3 %',
-      // −5 700 € against 22 000 € of own money.
-      'Cash-on-cash return−25,9 %',
+      // −5 400 € against 22 000 € of own money.
+      'Cash-on-cash return−24,5 %',
     ]);
   });
 
@@ -266,19 +268,23 @@ test.describe('the apartment as your investment', () => {
       'Loan at the purchase−80 000,00 €',
       'Your own money put in22 000,00 €',
       'Profit before tax, in all1 400,00 €',
-      'Loan payments, in all−9 800,00 €',
-      'Cash flow, in all−8 400,00 €',
+      'Loan payments, in all−9 500,00 €',
+      'Cash flow, in all−8 100,00 €',
       'Change in value10 000,00 €',
-      // −8 400 € of cash flow, and 36 000 € of equity now against 22 000 € put in.
-      'Total return5 600,00 €',
+      // −8 100 € of cash flow, and 36 000 € of equity now against 22 000 € put in.
+      'Total return5 900,00 €',
     ]);
 
     await expect(page.getByLabel('Loan at the purchase (€)')).toHaveValue('80000');
     await expect(page.getByLabel('Estimated value now (€)')).toHaveValue('110000');
     await expect(page.getByLabel('Share of the company’s loan at purchase (€)')).toHaveValue('20000');
-    await expect(page.getByLabel('Monthly payment to the bank (€)')).toHaveValue('500');
-    await expect(page.getByLabel('Loan payments in 2025 (€)')).toHaveValue('6300');
+    await expect(form(page).getByRole('radio', { name: 'Same every month' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByLabel(MONTHLY)).toHaveValue('500');
     await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('74000');
+    // What the app works out sits apart from the fields, and is not one.
+    const computed = form(page).getByRole('group', { name: 'Worked out' });
+    await expect(computed.locator('.kv')).toHaveText(['Loan payments 202512 months × 500,00 €6 000,00 €']);
+    await expect(computed.getByRole('spinbutton')).toHaveCount(0);
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
     await expect(save(page)).toBeDisabled();
   });
@@ -384,7 +390,7 @@ test.describe('the apartment as your investment', () => {
     });
   });
 
-  test('saves the loan, the value and the year’s statement, and then only what changed', async ({ page, api }) => {
+  test('saves the loan, the value and the year’s balance, and then only what changed', async ({ page, api }) => {
     const apt = api.addApartment({ name: 'Flat' });
     await openInvestment(page);
     await expect(save(page)).toBeDisabled();
@@ -392,8 +398,9 @@ test.describe('the apartment as your investment', () => {
     await page.getByLabel('Loan at the purchase (€)').fill('80000');
     await page.getByLabel('Estimated value now (€)').fill('120000');
     await page.getByLabel('Share of the company’s loan at purchase (€)').fill('15000');
-    await page.getByLabel('Monthly payment to the bank (€)').fill('650');
-    await page.getByLabel('Loan payments in 2025 (€)').fill('7000');
+    await page.getByLabel(MONTHLY).fill('650');
+    // Worked out as it is typed, before anything is saved.
+    await expect(form(page).getByRole('group', { name: 'Worked out' })).toContainText('12 months × 650,00 €7 800,00 €');
     await page.getByLabel('Loan left 31.12.2025 (€)').fill('77000.5');
     await save(page).click();
 
@@ -401,12 +408,15 @@ test.describe('the apartment as your investment', () => {
     expect(api.callsTo('PUT')).toEqual([
       {
         call: `PUT /api/apartments/${apt.id}/investment`,
-        body: { loanAmount: 80000, marketValue: 120000, debtShare: 15000, monthlyPayment: 650 },
+        body: { loanAmount: 80000, marketValue: 120000, debtShare: 15000, loanMode: 'monthly', monthlyPayment: 650 },
       },
-      { call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { payments: 7000, balance: 77000.5 } },
+      { call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { balance: 77000.5 } },
     ]);
-    await expect(region(page, 'Income statement 2025')).toContainText('Loan payments−7 000,00 €');
-    await expect(region(page, 'Income statement 2025')).toContainText('Loan left at the end of 202577 000,50 €');
+    const statement = region(page, 'Income statement 2025');
+    await expect(statement).toContainText('Loan payments−7 800,00 €');
+    // Paid the same every month, the split is not known, and is not guessed.
+    await expect(statement).not.toContainText('of which');
+    await expect(statement).toContainText('Loan left 31.12.2025, filled in77 000,50 €');
     await expect(region(page, 'Value and loan').locator('.kpi').first()).toHaveText('Estimated value120 000 €');
 
     api.calls.length = 0;
@@ -416,35 +426,120 @@ test.describe('the apartment as your investment', () => {
     expect(api.callsTo('PUT')).toEqual([
       {
         call: `PUT /api/apartments/${apt.id}/investment`,
-        body: { loanAmount: 80000, marketValue: 125000, debtShare: 15000, monthlyPayment: 650 },
+        body: { loanAmount: 80000, marketValue: 125000, debtShare: 15000, loanMode: 'monthly', monthlyPayment: 650 },
       },
     ]);
 
-    // The year's payments emptied are not given, not zero: the monthly payment counts again, all twelve months.
+    // The balance emptied is not given, not zero.
     api.calls.length = 0;
-    await page.getByLabel('Loan payments in 2025 (€)').fill('');
+    await page.getByLabel('Loan left 31.12.2025 (€)').fill('');
+    await save(page).click();
+    await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
+    expect(api.callsTo('PUT')).toEqual([{ call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { balance: null } }]);
+    await expect(statement).not.toContainText('Loan left');
+  });
+
+  test('fills the interest and the repayment in month by month, and works the year out from them as they are typed', async ({ page, api }) => {
+    const apt = api.addApartment({ name: 'Flat' });
+    await openInvestment(page);
+
+    await form(page).getByRole('radio', { name: 'Interest and repayment per month' }).click();
+    await expect(page.getByLabel(MONTHLY)).toHaveCount(0);
+    // No purchase date: every month of the year, to December.
+    await expect(form(page).locator('.lm-month')).toHaveText(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+    await page.getByLabel('Interest January 2025 (€)').fill('210');
+    await page.getByLabel('Repayment January 2025 (€)').fill('400');
+    await page.getByLabel('Interest February 2025 (€)').fill('205.5');
+
+    await expect(form(page).getByRole('group', { name: 'Worked out' }).locator('.kv')).toHaveText([
+      'Interest 2025415,50 €',
+      'Repayment 2025400,00 €',
+      'Loan payments 2025815,50 €',
+    ]);
+    await save(page).click();
+
+    await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
+    const months = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, interest: 0, amortization: 0 }));
+    months[0] = { month: 1, interest: 210, amortization: 400 };
+    months[1] = { month: 2, interest: 205.5, amortization: 0 };
+    expect(api.callsTo('PUT')).toEqual([
+      {
+        call: `PUT /api/apartments/${apt.id}/investment`,
+        body: { loanAmount: 0, marketValue: 0, debtShare: 0, loanMode: 'split', monthlyPayment: 0 },
+      },
+      { call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { balance: null, months } },
+    ]);
+    const statement = region(page, 'Income statement 2025');
+    await expect(statement).toContainText('Loan payments−815,50 €');
+    await expect(statement).toContainText('of which interest−415,50 €');
+    await expect(statement).toContainText('of which repayment−400,00 €');
+
+    // A balance alone leaves the months as they were saved.
+    api.calls.length = 0;
+    await page.getByLabel('Loan left 31.12.2025 (€)').fill('90000');
+    await save(page).click();
+    await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
+    expect(api.callsTo('PUT')).toEqual([{ call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { balance: 90000 } }]);
+
+    // Back to the same every month: only that is saved, and the months stay for the day the way is changed back.
+    api.calls.length = 0;
+    await form(page).getByRole('radio', { name: 'Same every month' }).click();
+    await page.getByLabel(MONTHLY).fill('650');
     await save(page).click();
     await expect(form(page).getByText('Saved', { exact: true })).toBeVisible();
     expect(api.callsTo('PUT')).toEqual([
-      { call: `PUT /api/apartments/${apt.id}/investment/loan/2025`, body: { payments: null, balance: 77000.5 } },
+      {
+        call: `PUT /api/apartments/${apt.id}/investment`,
+        body: { loanAmount: 0, marketValue: 0, debtShare: 0, loanMode: 'monthly', monthlyPayment: 650 },
+      },
     ]);
-    await expect(region(page, 'Income statement 2025')).toContainText('Loan payments−7 800,00 €');
+    await expect(statement).toContainText('Loan payments−7 800,00 €');
+    await expect(statement).not.toContainText('of which');
+    await form(page).getByRole('radio', { name: 'Interest and repayment per month' }).click();
+    await expect(page.getByLabel('Interest January 2025 (€)')).toHaveValue('210');
+  });
+
+  test('offers only the months the loan was paid in, and none in a year to come', async ({ page, api }) => {
+    api.addApartment(
+      { name: 'Flat' },
+      {
+        mySale: { purchaseDate: '2025-09-01', purchasePrice: 0, saleDate: '', salePrice: 0, saleCosts: 0 },
+        myInvestment: { loanAmount: 50000, marketValue: 0, debtShare: 0, loanMode: 'split', monthlyPayment: 0 },
+        myLoanMonths: [{ month: '2025-10', interest: 150, amortization: 300 }],
+        myLoanYears: [{ year: 2026, balance: 0 }],
+      },
+    );
+    await openInvestment(page);
+
+    // Bought in September.
+    await expect(form(page).locator('.lm-month')).toHaveText(['Sep', 'Oct', 'Nov', 'Dec']);
+    await expect(page.getByLabel('Interest October 2025 (€)')).toHaveValue('150');
+    await expect(page.getByLabel('Interest November 2025 (€)')).toHaveValue('');
+    await expect(region(page, 'Income statement 2025')).toContainText('of which interest−150,00 €');
+    // No balance filled in yet: what was borrowed, and said so.
+    await expect(region(page, 'Value and loan').locator('.kpi').nth(1)).toHaveText('Loan50 000 €At the purchase: no balance filled in yet');
+
+    await page.getByLabel('Tax year').selectOption('2026');
+    await expect(form(page)).toContainText('No months to fill in for 2026 yet.');
+    await expect(form(page).locator('.loan-months')).toHaveCount(0);
+    // A balance of zero filled in is a loan paid off, not one missing.
+    await expect(region(page, 'Value and loan').locator('.kpi').nth(1)).toHaveText('Loan0 €Balance 31.12.2026, filled in');
   });
 
   test('forgets the loan and the value once every field is emptied', async ({ page, api }) => {
     const apt = api.addApartment(
       { name: 'Flat' },
       {
-        myInvestment: { loanAmount: 80000, marketValue: 0, debtShare: 0, monthlyPayment: 0 },
-        myLoanYears: [{ year: 2025, payments: 1000, balance: 79000 }],
+        myInvestment: { loanAmount: 80000, marketValue: 0, debtShare: 0, loanMode: 'monthly', monthlyPayment: 0 },
+        myLoanYears: [{ year: 2025, balance: 79000 }],
       },
     );
     await openInvestment(page);
     await expect(page.getByLabel('Estimated value now (€)')).toHaveValue('');
     const value = region(page, 'Value and loan');
-    await expect(value.locator('.kpi').nth(1)).toHaveText('Loan79 000 €');
+    await expect(value.locator('.kpi').nth(1)).toHaveText('Loan79 000 €Balance 31.12.2025, filled in');
 
-    for (const label of ['Loan at the purchase (€)', 'Loan payments in 2025 (€)', 'Loan left 31.12.2025 (€)']) {
+    for (const label of ['Loan at the purchase (€)', 'Loan left 31.12.2025 (€)']) {
       await page.getByLabel(label).fill('');
     }
     await save(page).click();
@@ -459,35 +554,35 @@ test.describe('the apartment as your investment', () => {
     expect(apt.myLoanYears).toEqual([]);
   });
 
-  test('keeps each year’s statement to its year, and carries the last balance into a year without one', async ({ page, api }) => {
+  test('keeps each balance to its year: never carried into a year without one, though what is owed is the latest filled in', async ({ page, api }) => {
     api.addApartment(
       { name: 'Flat' },
       {
         myLoanYears: [
-          { year: 2024, payments: 1000, balance: 50000 },
-          { year: 2026, payments: 500, balance: 49500 },
+          { year: 2024, balance: 50000 },
+          { year: 2026, balance: 49500 },
         ],
       },
     );
     await openInvestment(page);
-    await expect(page.getByLabel('Loan payments in 2025 (€)')).toHaveValue('');
-    await expect(region(page, 'Income statement 2025')).toContainText('Loan left at the end of 202550 000,00 €');
+    await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('');
+    await expect(region(page, 'Income statement 2025')).not.toContainText('Loan left');
+    await expect(region(page, 'Value and loan').locator('.kpi').nth(1)).toHaveText('Loan50 000 €Balance 31.12.2024, filled in');
 
-    // 2024 is offered only because the loan has a statement for it.
+    // 2024 is offered only because the loan has a balance for it.
     await page.getByLabel('Tax year').selectOption('2024');
 
-    await expect(page.getByLabel('Loan payments in 2024 (€)')).toHaveValue('1000');
     await expect(page.getByLabel('Loan left 31.12.2024 (€)')).toHaveValue('50000');
-    await expect(region(page, 'Income statement 2024')).toContainText('Loan payments−1 000,00 €');
+    await expect(region(page, 'Income statement 2024')).toContainText('Loan left 31.12.2024, filled in50 000,00 €');
 
-    await page.getByLabel('Loan payments in 2024 (€)').fill('1200');
+    await page.getByLabel('Loan left 31.12.2024 (€)').fill('1200');
     await page.getByLabel('Tax year').selectOption('2025');
     // Typed but not saved, for another year: gone, not carried over.
-    await expect(page.getByLabel('Loan payments in 2025 (€)')).toHaveValue('');
+    await expect(page.getByLabel('Loan left 31.12.2025 (€)')).toHaveValue('');
 
-    // A year still to come has its statement, but no months behind it yet.
+    // A year still to come has its balance, but no months behind it yet.
     await page.getByLabel('Tax year').selectOption('2026');
-    await expect(page.getByLabel('Loan payments in 2026 (€)')).toHaveValue('500');
+    await expect(page.getByLabel('Loan left 31.12.2026 (€)')).toHaveValue('49500');
     await expect(region(page, 'Income statement 2026')).toBeVisible();
     await expect(region(page, 'Income and costs 2026')).toHaveCount(0);
   });

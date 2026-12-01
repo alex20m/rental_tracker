@@ -28,6 +28,7 @@ const apt: ApartmentView = {
   myPurchaseHasPhoto: false,
   myInvestment: null,
   myLoanYears: [],
+  myLoanMonths: [],
   rents: [{ month: '2025-01', status: 'paid', amount: 800, receivedDate: '2025-01-03', note: '' }],
   costs: [{ id: 'c1', date: '2025-02-01', category: 'repairs', description: 'Tap "kitchen"', amount: 120, hasReceipt: true }],
   mySharePct: 25,
@@ -110,9 +111,10 @@ describe("the declaration's PDF", () => {
     const flat: ApartmentView = {
       ...apt,
       settings: { ...apt.settings, propertyType: 'share' },
-      // 650 € a month to the bank, interest and repayment together: none of it is a rental cost or in the estimate.
-      myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, monthlyPayment: 650 },
-      myLoanYears: [{ year: 2025, payments: 7800, balance: null }],
+      // The interest entered month by month on the investment page: none of it is a rental cost or in the estimate.
+      myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, loanMode: 'split', monthlyPayment: 0 },
+      myLoanYears: [{ year: 2025, balance: 95000 }],
+      myLoanMonths: [{ month: '2025-03', interest: 7800, amortization: 400 }],
       costs: [
         { id: 'p', date: '2025-04-01', category: 'improvement', description: '', amount: 3000, hasReceipt: true },
         { id: 'f', date: '2025-05-01', category: 'furniture', description: '', amount: 2000, hasReceipt: true },

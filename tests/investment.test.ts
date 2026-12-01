@@ -36,6 +36,7 @@ const ledger = (over: Partial<InvestmentLedger> = {}): InvestmentLedger => ({
   acquisitionCosts: [],
   myInvestment: null,
   myLoanYears: [],
+  myLoanMonths: [],
   ...over,
 });
 
@@ -151,6 +152,8 @@ describe("a year's profit", () => {
       profitBeforeTax: 0,
       loanPayments: 0,
       cashFlow: 0,
+      loanInterest: null,
+      loanAmortization: null,
       loanBalance: null,
     });
   });
@@ -158,37 +161,55 @@ describe("a year's profit", () => {
 
 describe("a year's cash flow", () => {
   // 10 000 € of rent and nothing else; the loan paid as entered.
-  const withLoan = (monthlyPayment: number, years: InvestmentLedger['myLoanYears'] = []) =>
+  const withLoan = (loan: Partial<Pick<InvestmentLedger, 'myLoanYears' | 'myLoanMonths'>> & { monthlyPayment?: number; split?: boolean }) =>
     ledger({
       rents: [rent('2025-01', 10000, '2025-01-02')],
-      myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, monthlyPayment },
-      myLoanYears: years,
+      myInvestment: {
+        loanAmount: 100000,
+        marketValue: 0,
+        debtShare: 0,
+        loanMode: loan.split ? 'split' : 'monthly',
+        monthlyPayment: loan.monthlyPayment ?? 0,
+      },
+      myLoanYears: loan.myLoanYears ?? [],
+      myLoanMonths: loan.myLoanMonths ?? [],
     });
 
-  it('takes every payment to the bank off the cash flow, interest and repayment together, and leaves the profit before it', () => {
-    // 650 € a month: the app does not ask how much of it is interest.
-    const y = investmentYear(withLoan(650), 2025, today);
+  it('takes the same payment every month off the cash flow, interest and repayment together, and leaves the profit before it', () => {
+    // 650 € a month: the app does not ask how much of it is interest, and does not guess.
+    const y = investmentYear(withLoan({ monthlyPayment: 650 }), 2025, today);
     expect(y.loanPayments).toBe(7800);
+    expect(y.loanInterest).toBeNull();
+    expect(y.loanAmortization).toBeNull();
     expect(y.profitBeforeTax).toBe(10000);
     expect(y.netOperatingIncome).toBe(10000);
     expect(y.cashFlow).toBe(2200);
   });
 
-  it("takes a year's payments as entered, when the payment changed in it", () => {
-    const y = investmentYear(withLoan(650, [{ year: 2025, payments: 8100, balance: 92000 }]), 2025, today);
-    expect(y.loanPayments).toBe(8100);
-    expect(y.cashFlow).toBe(1900);
-    expect(y.loanBalance).toBe(92000);
+  it('takes the interest and the repayment entered month by month off the cash flow, and knows each', () => {
+    const y = investmentYear(
+      withLoan({
+        split: true,
+        monthlyPayment: 650,
+        myLoanMonths: [
+          { month: '2025-01', interest: 250, amortization: 400 },
+          { month: '2025-02', interest: 240.5, amortization: 400 },
+        ],
+      }),
+      2025,
+      today,
+    );
+    expect(y.loanInterest).toBe(490.5);
+    expect(y.loanAmortization).toBe(800);
+    expect(y.loanPayments).toBe(1290.5);
+    expect(y.cashFlow).toBe(8709.5);
   });
 
-  it('carries the last balance given into a year with none', () => {
-    const y = investmentYear(withLoan(0, [{ year: 2024, payments: null, balance: 95000 }]), 2026, today);
-    expect(y.loanBalance).toBe(95000);
-    expect(y.loanPayments).toBe(0);
-  });
-
-  it('has no balance before the first one given', () => {
-    expect(investmentYear(withLoan(0, [{ year: 2024, payments: null, balance: 95000 }]), 2023, today).loanBalance).toBeNull();
+  it('has the balance entered for its year, and none in a year without one', () => {
+    const entered = withLoan({ myLoanYears: [{ year: 2024, balance: 95000 }] });
+    expect(investmentYear(entered, 2024, today).loanBalance).toBe(95000);
+    expect(investmentYear(entered, 2026, today).loanBalance).toBeNull();
+    expect(investmentYear(entered, 2023, today).loanBalance).toBeNull();
   });
 
   it('leaves a loan interest logged as a cost before out of the costs: the loan is paid with the payments', () => {
@@ -209,10 +230,14 @@ describe('the investment since it was bought', () => {
       { id: 'tt', date: '2024-06-01', kind: 'transfer_tax', description: '', amount: 1500, hasPhoto: false },
       { id: 'fee', date: '2024-06-01', kind: 'purchase_fees', description: '', amount: 500, hasPhoto: false },
     ],
-    myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000, monthlyPayment: 0 },
+    myInvestment: { loanAmount: 80000, marketValue: 110000, debtShare: 20000, loanMode: 'split', monthlyPayment: 0 },
     myLoanYears: [
-      { year: 2024, payments: 2000, balance: 78000 },
-      { year: 2025, payments: 4000, balance: 74000 },
+      { year: 2024, balance: 78000 },
+      { year: 2025, balance: 74000 },
+    ],
+    myLoanMonths: [
+      { month: '2024-12', interest: 800, amortization: 1200 },
+      { month: '2025-01', interest: 1500, amortization: 2500 },
     ],
     rents: [rent('2024-07', 800, '2024-07-02'), rent('2025-01', 800, '2025-01-02')],
     costs: [cost('2025-03-01', 'repairs', 200)],
@@ -254,6 +279,7 @@ describe('the investment since it was bought', () => {
     expect(s.valueChange).toBe(10000);
     expect(s.loanBalance).toBe(74000);
     expect(s.loanNow).toBe(74000);
+    expect(s.loanNowFrom).toBe(2025);
     expect(s.equityNow).toBe(36000);
     // −4 600 on the account over the years, and 36 000 of equity now for 22 000 of own money put in.
     expect(s.totalReturn).toBe(9400);
@@ -282,6 +308,15 @@ describe('the investment since it was bought', () => {
   it('starts from the first year with anything logged when the purchase date is not known', () => {
     const s = investmentSummary(ledger({ rents: [rent('2023-05', 500, '2023-05-02')] }), 2025, today);
     expect(s.years.map((y) => y.year)).toEqual([2023, 2024, 2025]);
+  });
+
+  it('starts, without a purchase date, from a loan month entered before anything else', () => {
+    const s = investmentSummary(
+      ledger({ rents: [rent('2025-05', 500, '2025-05-02')], myLoanMonths: [{ month: '2024-11', interest: 100, amortization: 200 }] }),
+      2025,
+      today,
+    );
+    expect(s.years.map((y) => y.year)).toEqual([2024, 2025]);
   });
 
   it('has no years at all with nothing logged and no purchase date', () => {
@@ -333,23 +368,40 @@ describe('the investment since it was bought', () => {
     expect(investmentSummary(ledger(), 2027, today).ratios.cashFlowMonthly).toBeNull();
   });
 
-  it('takes the loan at purchase as the balance until a year-end balance is given', () => {
+  it('takes the loan at purchase as what is owed until a year-end balance is entered', () => {
     const s = investmentSummary(
-      ledger({ myInvestment: { loanAmount: 50000, marketValue: 100000, debtShare: 0, monthlyPayment: 0 } }),
+      ledger({ myInvestment: { loanAmount: 50000, marketValue: 100000, debtShare: 0, loanMode: 'monthly', monthlyPayment: 0 } }),
       2025,
       today,
     );
     expect(s.loanBalance).toBeNull();
     expect(s.loanNow).toBe(50000);
+    expect(s.loanNowFrom).toBeNull();
     expect(s.equityNow).toBe(50000);
     expect(s.ratios.loanToValue).toBe(50);
+  });
+
+  it('owes, in a year without a balance, the latest one entered before it, and says which year it is from, never working one out', () => {
+    const s = investmentSummary(
+      ledger({
+        myInvestment: { loanAmount: 80000, marketValue: 100000, debtShare: 0, loanMode: 'split', monthlyPayment: 0 },
+        myLoanYears: [{ year: 2024, balance: 78000 }],
+        myLoanMonths: [{ month: '2025-03', interest: 100, amortization: 5000 }],
+      }),
+      2025,
+      today,
+    );
+    expect(s.loanBalance).toBeNull();
+    expect(s.loanNow).toBe(78000);
+    expect(s.loanNowFrom).toBe(2024);
+    expect(s.equityNow).toBe(22000);
   });
 
   it('has no return on equity when the loan covered all of it', () => {
     const s = investmentSummary(
       ledger({
         mySale: { purchaseDate: '2024-06-01', purchasePrice: 100000, saleDate: '', salePrice: 0, saleCosts: 0 },
-        myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, monthlyPayment: 0 },
+        myInvestment: { loanAmount: 100000, marketValue: 0, debtShare: 0, loanMode: 'monthly', monthlyPayment: 0 },
         rents: [rent('2025-01', 800, '2025-01-02')],
       }),
       2025,
@@ -454,7 +506,7 @@ describe('the yields, as Finnish brokers and Suomen Vuokranantajat count them', 
     const s = investmentSummary(
       ledger({
         mySale: bought,
-        myInvestment: { loanAmount: 0, marketValue: 0, debtShare: 20000, monthlyPayment: 0 },
+        myInvestment: { loanAmount: 0, marketValue: 0, debtShare: 20000, loanMode: 'monthly', monthlyPayment: 0 },
         acquisitionCosts: [{ id: 'tt', date: '2024-06-01', kind: 'transfer_tax', description: '', amount: 1800, hasPhoto: false }],
         rents: rents(1, 12),
         costs: [

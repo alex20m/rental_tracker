@@ -74,6 +74,7 @@ function view(id: string, name: string, over: Partial<ApartmentView> = {}): Apar
     myPurchaseHasPhoto: false,
     myInvestment: null,
     myLoanYears: [],
+    myLoanMonths: [],
     mySharePct: 100,
     ...over,
   };

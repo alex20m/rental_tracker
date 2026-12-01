@@ -153,24 +153,43 @@ export interface Ledger {
 }
 
 /**
- * The owner's own loan in one year, from the bank's annual statement: what was
- * paid off and what was left at the end of the year. The interest is not here —
- * it is a cost, logged with the apartment's other costs if the owner wants it
- * counted. Personal: no other owner sees it, and the amounts are the owner's own.
+ * The owner's own loan's balance at the end of one year, as they entered it
+ * from the bank's annual statement. Never worked out from the payments.
+ * Personal: no other owner sees it, and the amount is the owner's own.
  */
 export interface LoanYear {
   year: number;
-  payments: number | null; // EUR paid to the bank in the year, interest and repayment together; null = the monthly payment
-  balance: number | null; // EUR left on the loan at the end of the year; null = not given
+  balance: number; // EUR left on the loan on 31 December
 }
 
-/** What the owner tells about their own investment besides the ledger: both optional, both their own part. */
+/** One month of the owner's own loan, entered as the bank charged it. Personal, like LoanYear. */
+export interface LoanMonth {
+  month: string; // YYYY-MM
+  interest: number; // EUR
+  amortization: number; // EUR repaid
+}
+
+/** A year of the owner's loan as saved: its balance, and its months (by number) when they are entered too. */
+export interface LoanYearSave {
+  balance: number | null;
+  months?: { month: number; interest: number; amortization: number }[];
+}
+
+/**
+ * How the owner enters what they pay the bank: the same amount every month,
+ * interest and repayment together, or the interest and the repayment of each
+ * month apart.
+ */
+export type LoanMode = 'monthly' | 'split';
+
+/** What the owner tells about their own investment besides the ledger: all optional, all their own part. */
 export interface InvestmentDetails {
   loanAmount: number; // EUR borrowed for the purchase; 0 = not given
   marketValue: number; // EUR the owner's part is worth now, as they estimate it; 0 = not given
   /** EUR of the housing company's loan on the owner's part at the purchase (yhtiölainaosuus); with the price, the debt-free price. */
   debtShare: number;
-  /** EUR a month to the bank, interest and repayment together; 0 = not given. */
+  loanMode: LoanMode;
+  /** EUR a month to the bank, interest and repayment together, when the loan is paid the same every month; 0 = not given. */
   monthlyPayment: number;
 }
 
@@ -222,8 +241,10 @@ export interface ApartmentView extends Ledger {
   myPurchaseHasPhoto: boolean;
   /** The viewer's own loan and estimated value, or null while they have entered neither. */
   myInvestment: InvestmentDetails | null;
-  /** The viewer's own loan, year by year, oldest first. */
+  /** The viewer's own loan's balances, year by year, oldest first. */
   myLoanYears: LoanYear[];
+  /** The viewer's own loan's months, entered one by one, oldest first. */
+  myLoanMonths: LoanMonth[];
   /** The viewer's own ownership share, in percent. */
   mySharePct: number;
 }

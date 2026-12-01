@@ -15,7 +15,7 @@
  */
 
 import type { Page, Route } from '@playwright/test';
-import type { AcquisitionCost, ApartmentSettings, ApartmentView, CostEntry, LoanYear, Owner, PendingInvite, RecurringEntry } from '../lib/domain/types';
+import type { AcquisitionCost, ApartmentSettings, ApartmentView, CostEntry, LoanYearSave, Owner, PendingInvite, RecurringEntry } from '../lib/domain/types';
 import { nextMonth, repeatDay } from '../lib/domain/recurring';
 import { defaultSettings } from '../lib/domain/types';
 
@@ -64,7 +64,7 @@ export class FakeApi {
   /** An apartment as the viewer sees it, owned by them alone unless `owners` says otherwise. */
   addApartment(
     settings: Partial<ApartmentSettings> = {},
-    more: Partial<Pick<ApartmentView, 'owners' | 'invites' | 'rents' | 'costs' | 'recurring' | 'acquisitionCosts' | 'mySale' | 'myPurchaseHasPhoto' | 'myInvestment' | 'myLoanYears' | 'mySharePct' | 'checklist'>> = {},
+    more: Partial<Pick<ApartmentView, 'owners' | 'invites' | 'rents' | 'costs' | 'recurring' | 'acquisitionCosts' | 'mySale' | 'myPurchaseHasPhoto' | 'myInvestment' | 'myLoanYears' | 'myLoanMonths' | 'mySharePct' | 'checklist'>> = {},
   ): ApartmentView {
     const id = uuid();
     const apt: ApartmentView = {
@@ -79,6 +79,7 @@ export class FakeApi {
       myPurchaseHasPhoto: false,
       myInvestment: null,
       myLoanYears: [],
+      myLoanMonths: [],
       rents: [],
       costs: [],
       mySharePct: 100,
@@ -309,15 +310,24 @@ export class FakeApi {
     }
     if (sub === 'investment' && !subId && method === 'PUT') {
       const details = body as unknown as NonNullable<ApartmentView['myInvestment']>;
-      apt.myInvestment = Object.values(details).some((v) => v !== 0) ? details : null;
+      const { loanMode, ...amounts } = details;
+      apt.myInvestment = loanMode !== 'monthly' || Object.values(amounts).some((v) => v !== 0) ? details : null;
       return ok;
     }
     if (sub === 'investment' && subId === 'loan' && leaf && method === 'PUT') {
       const year = Number(leaf);
-      const loan = body as Omit<LoanYear, 'year'>;
+      const loan = body as unknown as LoanYearSave;
       apt.myLoanYears = apt.myLoanYears.filter((l) => l.year !== year);
-      if (loan.payments !== null || loan.balance !== null) apt.myLoanYears.push({ year, ...loan });
+      if (loan.balance !== null) apt.myLoanYears.push({ year, balance: loan.balance });
       apt.myLoanYears.sort((a, b) => a.year - b.year);
+      if (loan.months) {
+        apt.myLoanMonths = [
+          ...apt.myLoanMonths.filter((m) => !m.month.startsWith(`${year}-`)),
+          ...loan.months
+            .filter((m) => m.interest !== 0 || m.amortization !== 0)
+            .map((m) => ({ month: `${year}-${String(m.month).padStart(2, '0')}`, interest: m.interest, amortization: m.amortization })),
+        ].sort((a, b) => a.month.localeCompare(b.month));
+      }
       return ok;
     }
     if (sub === 'sale' && subId === 'purchase-photo') {

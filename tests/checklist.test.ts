@@ -28,6 +28,7 @@ function apartment(over: Partial<ApartmentView> = {}): ApartmentView {
     myPurchaseHasPhoto: false,
     myInvestment: null,
     myLoanYears: [],
+    myLoanMonths: [],
     mySharePct: 100,
     ...over,
   };

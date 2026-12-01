@@ -140,21 +140,28 @@ export const investmentSchema = z
     marketValue: money,
     /** The flat's share of the housing company's loan; a page that does not ask for it yet sends none. */
     debtShare: money.default(0),
-    /** What is paid to the bank a month, interest and repayment together. */
+    /** How the loan's payments are entered: the same every month, or interest and repayment month by month. */
+    loanMode: z.enum(['monthly', 'split']).default('monthly'),
+    /** What is paid to the bank a month, interest and repayment together, in the 'monthly' way. */
     monthlyPayment: money.default(0),
   })
   .strict();
 
-/** A tax year in a URL, as the loan statements are given by year. */
 export const loanYearParam = z.string().regex(/^\d{4}$/, 'Expected a year').transform(Number).pipe(z.number().int().min(1900).max(2100));
 
-/** One year of the owner's own loan, from the bank's annual statement. Its interest is a cost, logged with the others. */
+/**
+ * One year of the owner's own loan: the balance at its end, and, when given,
+ * its months entered one by one, which replace that year's months. A month
+ * is its number in the year, and may come only once.
+ */
 export const loanYearSchema = z
   .object({
-    /** The year's payments to the bank, when they differ from the monthly payment; null when not given. */
-    payments: money.nullable(),
-    /** What was left at the end of the year; null when not given. */
+    /** What was left on 31 December; null when not given. */
     balance: money.nullable(),
+    months: z
+      .array(z.object({ month: z.number().int().min(1).max(12), interest: money, amortization: money }).strict())
+      .refine((ms) => new Set(ms.map((m) => m.month)).size === ms.length, 'A month may come only once')
+      .optional(),
   })
   .strict();
 

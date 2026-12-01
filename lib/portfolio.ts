@@ -21,7 +21,9 @@ import type {
   CostCategory,
   CostEntry,
   InvestmentDetails,
+  LoanMonth,
   LoanYear,
+  LoanYearSave,
   Owner,
   PendingInvite,
   PortfolioItem,
@@ -203,6 +205,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
     await db.query('delete from acquisition_costs where apartment_id = $1 and user_id = $2', [apartmentId, userId]);
     await db.query('delete from investments where apartment_id = $1 and user_id = $2', [apartmentId, userId]);
     await db.query('delete from loan_years where apartment_id = $1 and user_id = $2', [apartmentId, userId]);
+    await db.query('delete from loan_months where apartment_id = $1 and user_id = $2', [apartmentId, userId]);
   }
 
   return {
@@ -265,7 +268,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
       if (share === null) return null;
       await bookDue(apartmentId);
 
-      const [settingsRows, owners, invites, rents, costs, recurring, acquisitionCosts, sales, purchasePhotos, investments, loanYears] =
+      const [settingsRows, owners, invites, rents, costs, recurring, acquisitionCosts, sales, purchasePhotos, investments, loanYears, loanMonths] =
         await Promise.all([
         db.query<ApartmentSettings & { checklist: string }>(
           `select ${SETTINGS_COLUMNS}, a.checklist from apartments a where a.id = $1`,
@@ -316,13 +319,18 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
         db.query('select 1 from purchase_photos where apartment_id = $1 and user_id = $2', [apartmentId, userId]),
         db.query<InvestmentDetails>(
           `select loan_amount::float8 as "loanAmount", market_value::float8 as "marketValue", debt_share::float8 as "debtShare",
-                  monthly_payment::float8 as "monthlyPayment"
+                  loan_mode as "loanMode", monthly_payment::float8 as "monthlyPayment"
              from investments where apartment_id = $1 and user_id = $2`,
           [apartmentId, userId],
         ),
         db.query<LoanYear>(
-          `select year, payments::float8 as payments, balance::float8 as balance
+          `select year, balance::float8 as balance
              from loan_years where apartment_id = $1 and user_id = $2 order by year`,
+          [apartmentId, userId],
+        ),
+        db.query<LoanMonth>(
+          `select to_char(month, 'YYYY-MM') as month, interest::float8 as interest, amortization::float8 as amortization
+             from loan_months where apartment_id = $1 and user_id = $2 order by month`,
           [apartmentId, userId],
         ),
       ]);
@@ -332,7 +340,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
       // A cost has a category and the rent has none; leave the key out rather than send null.
       for (const r of recurring) if (r.category === null) delete r.category;
 
-      return { id: apartmentId, settings, checklist: parseChecklist(checklist), owners, invites, rents, costs, recurring, acquisitionCosts, mySale: sales[0] ?? null, myPurchaseHasPhoto: purchasePhotos.length > 0, myInvestment: investments[0] ?? null, myLoanYears: loanYears, mySharePct: share };
+      return { id: apartmentId, settings, checklist: parseChecklist(checklist), owners, invites, rents, costs, recurring, acquisitionCosts, mySale: sales[0] ?? null, myPurchaseHasPhoto: purchasePhotos.length > 0, myInvestment: investments[0] ?? null, myLoanYears: loanYears, myLoanMonths: loanMonths, mySharePct: share };
     },
 
     async updateSettings(userId: string, apartmentId: string, patch: Partial<ApartmentSettings>): Promise<boolean> {
@@ -550,33 +558,60 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
     /** The owner's own loan at the purchase and estimate of their part's value. A row with nothing in it is removed. */
     async putInvestment(userId: string, apartmentId: string, details: InvestmentDetails): Promise<boolean> {
       if (!(await owns(userId, apartmentId))) return false;
-      if (Object.values(details).every((v) => v === 0)) {
+      const { loanMode, ...amounts } = details;
+      // The way of entering the loan alone is worth keeping once it is not the usual one.
+      if (loanMode === 'monthly' && Object.values(amounts).every((v) => v === 0)) {
         await db.query('delete from investments where apartment_id = $1 and user_id = $2', [apartmentId, userId]);
         return true;
       }
       await db.query(
-        `insert into investments (apartment_id, user_id, loan_amount, market_value, debt_share, monthly_payment)
-         values ($1, $2, $3, $4, $5, $6)
+        `insert into investments (apartment_id, user_id, loan_amount, market_value, debt_share, loan_mode, monthly_payment)
+         values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (apartment_id, user_id) do update
            set loan_amount = excluded.loan_amount, market_value = excluded.market_value, debt_share = excluded.debt_share,
-               monthly_payment = excluded.monthly_payment`,
-        [apartmentId, userId, details.loanAmount, details.marketValue, details.debtShare, details.monthlyPayment],
+               loan_mode = excluded.loan_mode, monthly_payment = excluded.monthly_payment`,
+        [apartmentId, userId, details.loanAmount, details.marketValue, details.debtShare, loanMode, details.monthlyPayment],
       );
       return true;
     },
 
-    /** One year of the owner's own loan, replacing what was there; an empty year is removed. */
-    async putLoanYear(userId: string, apartmentId: string, year: number, loan: Omit<LoanYear, 'year'>): Promise<boolean> {
+    /**
+     * One year of the owner's own loan: its balance (none removes it) and, when
+     * given, its months, which replace the year's; a month with nothing in it
+     * is not kept.
+     */
+    async putLoanYear(userId: string, apartmentId: string, year: number, loan: LoanYearSave): Promise<boolean> {
       if (!(await owns(userId, apartmentId))) return false;
-      if (loan.payments === null && loan.balance === null) {
+      if (loan.balance === null) {
         await db.query('delete from loan_years where apartment_id = $1 and user_id = $2 and year = $3', [apartmentId, userId, year]);
-        return true;
+      } else {
+        await db.query(
+          `insert into loan_years (apartment_id, user_id, year, balance) values ($1, $2, $3, $4)
+           on conflict (apartment_id, user_id, year) do update set balance = excluded.balance`,
+          [apartmentId, userId, year, loan.balance],
+        );
       }
-      await db.query(
-        `insert into loan_years (apartment_id, user_id, year, payments, balance) values ($1, $2, $3, $4, $5)
-         on conflict (apartment_id, user_id, year) do update set payments = excluded.payments, balance = excluded.balance`,
-        [apartmentId, userId, year, loan.payments, loan.balance],
-      );
+      if (loan.months) {
+        const kept = loan.months.filter((m) => m.interest !== 0 || m.amortization !== 0);
+        // One statement: the year's other months go and these are written, never half of it. The two touch
+        // different months, so the delete and the upsert cannot collide.
+        await db.query(
+          `with given as (
+             select make_date($3::int, v.month, 1) as month, v.interest, v.amortization
+               from jsonb_to_recordset($4::jsonb) as v(month int, interest numeric, amortization numeric)
+           ), gone as (
+             delete from loan_months
+              where apartment_id = $1 and user_id = $2
+                and month >= make_date($3::int, 1, 1) and month < make_date($3::int + 1, 1, 1)
+                and month not in (select month from given)
+           )
+           insert into loan_months (apartment_id, user_id, month, interest, amortization)
+           select $1, $2, month, interest, amortization from given
+           on conflict (apartment_id, user_id, month) do update
+             set interest = excluded.interest, amortization = excluded.amortization`,
+          [apartmentId, userId, year, JSON.stringify(kept)],
+        );
+      }
       return true;
     },
 
@@ -876,6 +911,7 @@ export function portfolio(db: Queryable, clock: () => Date = () => new Date()) {
       await db.query('delete from acquisition_costs where user_id = $1', [userId]);
       await db.query('delete from investments where user_id = $1', [userId]);
       await db.query('delete from loan_years where user_id = $1', [userId]);
+      await db.query('delete from loan_months where user_id = $1', [userId]);
       await db.query('delete from apartment_owners where user_id = $1', [userId]);
       await db.query('delete from apartment_invites where email = lower($1)', [email]);
 

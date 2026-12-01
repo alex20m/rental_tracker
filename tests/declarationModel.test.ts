@@ -31,6 +31,7 @@ const apartment = (settings: Partial<ApartmentView['settings']>, costs: CostEntr
   myPurchaseHasPhoto: false,
   myInvestment: null,
   myLoanYears: [],
+  myLoanMonths: [],
   rents,
   costs,
   mySharePct: pct,

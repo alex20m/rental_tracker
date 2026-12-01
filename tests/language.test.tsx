@@ -43,6 +43,7 @@ const flat: ApartmentView = {
   myPurchaseHasPhoto: false,
   myInvestment: null,
   myLoanYears: [],
+  myLoanMonths: [],
   mySharePct: 100,
 };
 

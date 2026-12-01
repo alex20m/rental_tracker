@@ -12,7 +12,7 @@ import type {
   ApartmentView,
   CostCategory,
   InvestmentDetails,
-  LoanYear,
+  LoanYearSave,
   SaleDetails,
   PortfolioItem,
   RentStatus,
@@ -100,7 +100,7 @@ export const api = {
   /** The viewer's own loan at the purchase and estimated value of their part. */
   saveInvestment: (id: string, details: InvestmentDetails) => call('PUT', `${apt(id)}/investment`, details),
   /** One year of the viewer's own loan, from the bank's statement; saving it empty removes it. */
-  saveLoanYear: (id: string, year: number, loan: Omit<LoanYear, 'year'>) =>
+  saveLoanYear: (id: string, year: number, loan: LoanYearSave) =>
     call('PUT', `${apt(id)}/investment/loan/${year}`, loan),
 
   createRecurring: (id: string, entry: RecurringInput) => call<{ id: string }>('POST', `${apt(id)}/recurring`, entry),

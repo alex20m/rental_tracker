@@ -240,6 +240,17 @@ column does not also have. Beside a column of cards, the bare summary starts
   statement, more key figures (four `.kpis` in the card), costs by kind, cash
   flow by year, value and loan, and the full account since the purchase; the
   form last.
+- **Filled in or worked out:** on a form that works figures out, what the
+  person fills in is a field and what the app works out from it sits apart,
+  under the fields, in a `.computed` box: `--tray` ground, a small uppercase
+  caption ("Worked out"), key-value rows whose values are `<output>`s and
+  change as they type. A worked-out figure is never a field, and a filled-in
+  one is never in the box. Where a key figure on the page comes from
+  something filled in (the loan's balance), a `.note` under its value says
+  from what. The loan form groups its payments under a `.group-head` (a
+  hairline and a heading inside the card) with a segmented choice of the two
+  ways to fill them in; month by month is a `.loan-months` grid of the month
+  and two fields, interest and repayment.
 - **Investment charts:** income and costs (`.mc`): a pair of bars per month,
   rent `--bar-rent` and costs `--bar-cost`, on one scale; each month is a
   button, and pointing at or focusing one says it in words under the chart
@@ -316,6 +327,11 @@ the rest follow the light mapping.
 
 ## Changelog
 
+- **2026-12:** What is filled in and what is worked out are kept apart on the
+  investment page's form: a `.computed` box under the fields, a `.note`
+  under a key figure that comes from a figure filled in, a `.group-head` for
+  the loan's payments and a `.loan-months` grid for filling them in month by
+  month.
 - **2026-11:** The investment page counts before tax: the opening is cash
   flow and profit before tax, the statement ends in the loan payments and the
   cash flow, and a card of four more key figures follows it.

@@ -1,5 +1,5 @@
 import { computeTax, ownerShare, round2 } from './tax';
-import { loanYear, monthsPaid } from './loan';
+import { latestBalance, loanYear, monthsOwned, monthsPaid, type LoanInput } from './loan';
 import { CATEGORIES, type ApartmentView, type CostCategory, type CostEntry } from './types';
 
 /**
@@ -11,14 +11,23 @@ import { CATEGORIES, type ApartmentView, type CostCategory, type CostEntry } fro
  * full in the year it was paid (a basic improvement and furniture too, which
  * the tax spreads over years, and a cost the tax refuses) because the money
  * left then. The owner's own loan is not a cost of the flat: what they pay the
- * bank, interest and repayment together, comes off the cash flow (see ./loan),
- * and the app never splits it. Every amount is the owner's own part: the
+ * bank comes off the cash flow (see ./loan). The interest and the repayment
+ * are known apart only when the owner entered them so; the app never splits a
+ * payment, and never works a balance out. Every amount is the owner's own part: the
  * apartment's figures by their share, and their own loan and value.
  */
 
 export type InvestmentLedger = Pick<
   ApartmentView,
-  'settings' | 'rents' | 'costs' | 'mySharePct' | 'mySale' | 'acquisitionCosts' | 'myInvestment' | 'myLoanYears'
+  | 'settings'
+  | 'rents'
+  | 'costs'
+  | 'mySharePct'
+  | 'mySale'
+  | 'acquisitionCosts'
+  | 'myInvestment'
+  | 'myLoanYears'
+  | 'myLoanMonths'
 >;
 
 /** The flows of one year, or of several summed. */
@@ -45,7 +54,12 @@ export interface InvestmentFlows {
 
 export interface InvestmentYear extends InvestmentFlows {
   year: number;
-  /** The loan left at the end of the year, from the latest balance entered; null before the first. */
+  /** Of the loan payments, the interest and the repayment; null when the loan is paid the same every month. */
+  loanInterest: number | null;
+  loanAmortization: number | null;
+  /** How many months the loan payments are made of: the months owned, or the months entered one by one. */
+  loanMonths: number;
+  /** The loan left at the end of the year as entered for it; null when none was. */
   loanBalance: number | null;
   /** The months logged as paid out of the months logged, in percent; null with none logged. */
   occupancy: number | null;
@@ -102,8 +116,10 @@ export interface InvestmentSummary {
   equityInvested: number;
   /** The year looked at's balance (see `InvestmentYear`). */
   loanBalance: number | null;
-  /** What is owed now: the year's balance, or what was borrowed while no balance is given. */
+  /** What is owed: the latest balance entered up to the year looked at, or what was borrowed while none is. */
   loanNow: number;
+  /** The year of the balance `loanNow` is; null when it is the loan at the purchase. */
+  loanNowFrom: number | null;
   /** The owner's estimate of what their part is worth; null when not given. */
   marketValue: number | null;
   /** The estimate less the purchase price. */
@@ -200,20 +216,27 @@ function purchasePriceOf(ledger: InvestmentLedger): { price: number; date: strin
   };
 }
 
+/** The owner's loan as entered, for ./loan. */
+function loanOf(ledger: InvestmentLedger): LoanInput {
+  return {
+    purchaseDate: purchasePriceOf(ledger).date,
+    mode: ledger.myInvestment?.loanMode ?? 'monthly',
+    monthlyPayment: ledger.myInvestment?.monthlyPayment ?? 0,
+    months: ledger.myLoanMonths,
+    years: ledger.myLoanYears,
+  };
+}
+
+/** The months of `year` the owner paid their loan in, by number: the ones to fill in month by month. */
+export const loanMonthsOf = (ledger: InvestmentLedger, year: number, today: Date = new Date()) =>
+  monthsOwned(purchasePriceOf(ledger).date, year, today);
+
 export function investmentYear(ledger: InvestmentLedger, year: number, today: Date = new Date()): InvestmentYear {
   const whole = computeTax(ledger, year, today);
   const rentIncome = ownerShare(whole, ledger.mySharePct).rentIncome;
   const { runningCosts, operatingCosts, financingCosts, investmentCosts } = costsPaid(ledger, year);
   const logged = whole.paidMonths + whole.vacantMonths + whole.unpaidMonths;
-  const loan = loanYear(
-    {
-      purchaseDate: purchasePriceOf(ledger).date,
-      monthlyPayment: ledger.myInvestment?.monthlyPayment ?? 0,
-      years: ledger.myLoanYears,
-    },
-    year,
-    today,
-  );
+  const loan = loanYear(loanOf(ledger), year, today);
 
   const profitBeforeTax = round2(rentIncome - runningCosts - investmentCosts);
   return {
@@ -227,6 +250,9 @@ export function investmentYear(ledger: InvestmentLedger, year: number, today: Da
     profitBeforeTax,
     loanPayments: loan.payments,
     cashFlow: round2(profitBeforeTax - loan.payments),
+    loanInterest: loan.interest,
+    loanAmortization: loan.amortization,
+    loanMonths: loan.months,
     loanBalance: loan.balance,
     occupancy: logged ? Math.round((whole.paidMonths / logged) * 100) : null,
     monthsLogged: logged,
@@ -241,6 +267,7 @@ function firstYear(ledger: InvestmentLedger, purchaseDate: string): number | nul
     ...ledger.rents.filter((r) => r.receivedDate).map((r) => yearOf(r.receivedDate)),
     ...ledger.costs.map((c) => yearOf(c.date)),
     ...ledger.myLoanYears.map((l) => l.year),
+    ...ledger.myLoanMonths.map((m) => yearOf(m.month)),
   ];
   return logged.length ? Math.min(...logged) : null;
 }
@@ -265,8 +292,9 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
   const loanAmount = ledger.myInvestment?.loanAmount ?? 0;
   const equityInvested = round2(invested - loanAmount);
   const marketValue = ledger.myInvestment?.marketValue || null;
-  // With no year-end balance given yet, what was borrowed is what is owed.
-  const owed = current.loanBalance ?? loanAmount;
+  // The latest balance entered; with none yet, what was borrowed is what is owed.
+  const latest = latestBalance(loanOf(ledger), year);
+  const owed = latest?.balance ?? loanAmount;
   const equityNow = marketValue === null ? null : round2(marketValue - owed);
   const months = monthsPaid(date, year, today);
 
@@ -281,6 +309,7 @@ export function investmentSummary(ledger: InvestmentLedger, year: number, today:
     equityInvested,
     loanBalance: current.loanBalance,
     loanNow: owed,
+    loanNowFrom: latest?.year ?? null,
     marketValue,
     valueChange: marketValue === null ? null : round2(marketValue - price),
     equityNow,

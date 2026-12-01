@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import type { ApartmentView } from '@/lib/domain/types';
+import { Fragment, useState, type ReactNode } from 'react';
+import type { ApartmentView, LoanMode } from '@/lib/domain/types';
 import { api } from '@/lib/client/api';
-import { cashByMonth, costsByCategory, investmentSummary, type CashMonth } from '@/lib/domain/investment';
+import { cashByMonth, costsByCategory, investmentSummary, loanMonthsOf, type CashMonth } from '@/lib/domain/investment';
 import { eur, pct, round2 } from '@/lib/domain/tax';
 import { eurWhole, monthsShort, monthTitle } from '@/lib/ui/format';
 import { columnChart, shareOfLargest } from '@/lib/ui/charts';
 import { useI18n } from '@/components/I18nProvider';
-import { ErrorNote, Heading, Info, Money } from '@/components/ui';
+import { ErrorNote, Heading, Info, Money, Segmented } from '@/components/ui';
 
 type Props = { apt: ApartmentView; year: number; onChanged: () => Promise<void> };
 
@@ -16,6 +16,8 @@ const text = (n: number) => (n ? String(n) : '');
 /** A figure that may be left out: empty when it is, and zero kept as zero. */
 const given = (n: number | null) => (n === null ? '' : String(n));
 const entered = (v: string) => (v === '' ? null : Number(v));
+/** A month of `year` as the API keys it. */
+const monthKey = (year: number, m: number) => `${year}-${String(m).padStart(2, '0')}`;
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -45,14 +47,15 @@ export default function Investment({ apt, year, onChanged }: Props) {
   const ratio = (n: number | null) => (n === null ? '—' : pct(n));
   const times = (n: number | null) => (n === null ? '—' : `${new Intl.NumberFormat('fi-FI').format(n)} ×`);
 
-  /** A key figure: its name with its explanation behind an "i", and its value. */
-  const kpi = (label: string, info: string, value: ReactNode) => (
+  /** A key figure: its name with its explanation behind an "i", its value, and where the value comes from when it matters. */
+  const kpi = (label: string, info: string, value: ReactNode, note?: string) => (
     <div className="kpi" key={label}>
       <div className="l">
         {label}
         <Info about={label}>{info}</Info>
       </div>
       <div className="v num">{value}</div>
+      {note && <div className="note">{note}</div>}
     </div>
   );
 
@@ -181,6 +184,18 @@ export default function Investment({ apt, year, onChanged }: Props) {
           </span>
           <span className="num">{eur(-y.loanPayments)}</span>
         </div>
+        {y.loanInterest !== null && (
+          <>
+            <div className="kv faded">
+              <span>{t('inv.row.interestPart')}</span>
+              <span className="num">{eur(-y.loanInterest)}</span>
+            </div>
+            <div className="kv faded">
+              <span>{t('inv.row.amortizationPart')}</span>
+              <span className="num">{eur(-y.loanAmortization!)}</span>
+            </div>
+          </>
+        )}
         <div className="kv sum">
           <span>{t('inv.kpi.cash')}</span>
           <span className="num">{eur(y.cashFlow)}</span>
@@ -278,7 +293,16 @@ export default function Investment({ apt, year, onChanged }: Props) {
         )}
         <div className="kpis in-panel">
           {kpi(t('inv.kpi.value'), t('inv.kpi.valueInfo'), s.marketValue === null ? '—' : eurWhole(s.marketValue))}
-          {kpi(t('inv.kpi.loan'), t('inv.kpi.loanInfo'), s.loanNow > 0 ? eurWhole(s.loanNow) : '—')}
+          {kpi(
+            t('inv.kpi.loan'),
+            t('inv.kpi.loanInfo'),
+            s.loanNow > 0 || s.loanNowFrom !== null ? eurWhole(s.loanNow) : '—',
+            s.loanNowFrom !== null
+              ? t('inv.kpi.loanFrom', { year: s.loanNowFrom })
+              : s.loanNow > 0
+                ? t('inv.kpi.loanAtPurchase')
+                : undefined,
+          )}
           {kpi(t('inv.kpi.ltv'), t('inv.kpi.ltvInfo'), ratio(s.ratios.loanToValue))}
           {kpi(t('inv.kpi.coc'), t('inv.kpi.cocInfo'), ratio(s.ratios.cashOnCash))}
         </div>
@@ -346,20 +370,35 @@ export default function Investment({ apt, year, onChanged }: Props) {
 }
 
 /**
- * The viewer's own loan and estimated value, and the chosen year's figures
- * from the bank's annual statement: saved with one button. A year's figure
- * left empty is not given, which is not the same as zero.
+ * The viewer's own loan and estimated value, and the chosen year's loan:
+ * everything here is filled in by them, and saved with one button; what is
+ * worked out from it is shown apart, in a box of its own, as they type. The
+ * loan's payments are filled in one of two ways (see ./loan). A balance left
+ * empty is not given, which is not the same as zero.
  */
 function LoanForm({ apt, year, onChanged }: Props) {
-  const { t } = useI18n();
-  const keptDetails = apt.myInvestment ?? { loanAmount: 0, marketValue: 0, debtShare: 0, monthlyPayment: 0 };
-  const keptYear = apt.myLoanYears.find((l) => l.year === year) ?? { payments: null, balance: null };
+  const { t, lang } = useI18n();
+  const keptDetails = apt.myInvestment ?? {
+    loanAmount: 0,
+    marketValue: 0,
+    debtShare: 0,
+    loanMode: 'monthly' as LoanMode,
+    monthlyPayment: 0,
+  };
+  const keptBalance = apt.myLoanYears.find((l) => l.year === year)?.balance ?? null;
+  const owned = loanMonthsOf(apt, year);
+  const keptMonth = (m: number) => apt.myLoanMonths.find((x) => x.month === monthKey(year, m));
   const [loanAmount, setLoanAmount] = useState(text(keptDetails.loanAmount));
   const [marketValue, setMarketValue] = useState(text(keptDetails.marketValue));
   const [debtShare, setDebtShare] = useState(text(keptDetails.debtShare));
+  const [mode, setMode] = useState<LoanMode>(keptDetails.loanMode);
   const [monthlyPayment, setMonthlyPayment] = useState(text(keptDetails.monthlyPayment));
-  const [payments, setPayments] = useState(given(keptYear.payments));
-  const [balance, setBalance] = useState(given(keptYear.balance));
+  const [balance, setBalance] = useState(given(keptBalance));
+  const [months, setMonths] = useState(() =>
+    Object.fromEntries(
+      owned.map((m) => [m, { interest: given(keptMonth(m)?.interest ?? null), amortization: given(keptMonth(m)?.amortization ?? null) }]),
+    ),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -367,23 +406,40 @@ function LoanForm({ apt, year, onChanged }: Props) {
     loanAmount: Number(loanAmount),
     marketValue: Number(marketValue),
     debtShare: Number(debtShare),
+    loanMode: mode,
     monthlyPayment: Number(monthlyPayment),
   };
-  const loan = { payments: entered(payments), balance: entered(balance) };
+  const monthly = owned.map((m) => ({ month: m, interest: Number(months[m]!.interest), amortization: Number(months[m]!.amortization) }));
   const detailsSaved =
     details.loanAmount === keptDetails.loanAmount &&
     details.marketValue === keptDetails.marketValue &&
     details.debtShare === keptDetails.debtShare &&
+    details.loanMode === keptDetails.loanMode &&
     details.monthlyPayment === keptDetails.monthlyPayment;
-  const yearSaved = loan.payments === keptYear.payments && loan.balance === keptYear.balance;
-  const anythingKept = apt.myInvestment !== null || apt.myLoanYears.some((l) => l.year === year);
+  const monthsSaved = monthly.every(
+    (m) => m.interest === (keptMonth(m.month)?.interest ?? 0) && m.amortization === (keptMonth(m.month)?.amortization ?? 0),
+  );
+  // Months typed in the other way are left as they were saved: the way chosen is the one saved.
+  const yearSaved = entered(balance) === keptBalance && (mode === 'monthly' || monthsSaved);
+  // Months are saved only in the month-by-month way, which keeps the details too.
+  const anythingKept = apt.myInvestment !== null || keptBalance !== null;
+
+  // Worked out from what is typed, before it is saved.
+  const interest = round2(monthly.reduce((a, m) => a + m.interest, 0));
+  const amortization = round2(monthly.reduce((a, m) => a + m.amortization, 0));
+  const payments = mode === 'monthly' ? round2(details.monthlyPayment * owned.length) : round2(interest + amortization);
 
   const save = async () => {
     setBusy(true);
     setError('');
     try {
       if (!detailsSaved) await api.saveInvestment(apt.id, details);
-      if (!yearSaved) await api.saveLoanYear(apt.id, year, loan);
+      if (!yearSaved)
+        await api.saveLoanYear(
+          apt.id,
+          year,
+          mode === 'split' && !monthsSaved ? { balance: entered(balance), months: monthly } : { balance: entered(balance) },
+        );
       await onChanged();
     } catch (e) {
       setError((e as Error).message);
@@ -391,20 +447,18 @@ function LoanForm({ apt, year, onChanged }: Props) {
     setBusy(false);
   };
 
+  const amount = (value: string, set: (v: string) => void, props: { id?: string; 'aria-label'?: string }) => (
+    <input {...props} type="number" inputMode="decimal" min="0" step="0.01" value={value} onChange={(e) => set(e.target.value)} />
+  );
   const field = (id: string, label: string, value: string, set: (v: string) => void) => (
     <div>
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        min="0"
-        step="0.01"
-        value={value}
-        onChange={(e) => set(e.target.value)}
-      />
+      {amount(value, set, { id })}
     </div>
   );
+  const setMonth = (m: number, part: 'interest' | 'amortization') => (v: string) =>
+    setMonths((all) => ({ ...all, [m]: { ...all[m]!, [part]: v } }));
+  const names = monthsShort(lang);
 
   return (
     <section className="panel" aria-label={t('inv.details')}>
@@ -419,13 +473,73 @@ function LoanForm({ apt, year, onChanged }: Props) {
         {field('inv-debt-share', t('inv.debtShare'), debtShare, setDebtShare)}
       </div>
       <div className="cols fields">
-        {field('inv-monthly', t('inv.monthlyPayment'), monthlyPayment, setMonthlyPayment)}
         {field('inv-value', t('inv.marketValue'), marketValue, setMarketValue)}
-      </div>
-      <div className="cols fields">
-        {field('inv-payments', t('inv.payments', { year }), payments, setPayments)}
         {field('inv-balance', t('inv.balance', { year }), balance, setBalance)}
       </div>
+
+      <h3 className="group-head">{t('inv.paymentsHead', { year })}</h3>
+      <Segmented<LoanMode>
+        label={t('inv.mode')}
+        value={mode}
+        options={[
+          { value: 'monthly', label: t('inv.mode.monthly') },
+          { value: 'split', label: t('inv.mode.split') },
+        ]}
+        onChange={setMode}
+      />
+      {mode === 'monthly' ? (
+        field('inv-monthly', t('inv.monthlyPayment'), monthlyPayment, setMonthlyPayment)
+      ) : owned.length === 0 ? (
+        <p className="msg">{t('inv.noMonths', { year })}</p>
+      ) : (
+        <div className="loan-months" role="group" aria-label={t('inv.paymentsHead', { year })}>
+          <span className="lm-head">{t('inv.col.month')}</span>
+          <span className="lm-head">{t('inv.col.interest')}</span>
+          <span className="lm-head">{t('inv.col.amortization')}</span>
+          {owned.map((m) => {
+            const month = monthTitle(monthKey(year, m), lang);
+            return (
+              <Fragment key={m}>
+                <span className="lm-month">{names[m - 1]}</span>
+                {amount(months[m]!.interest, setMonth(m, 'interest'), { 'aria-label': t('inv.interestOf', { month }) })}
+                {amount(months[m]!.amortization, setMonth(m, 'amortization'), { 'aria-label': t('inv.amortizationOf', { month }) })}
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="computed" role="group" aria-label={t('inv.computed')}>
+        <p className="computed-head">{t('inv.computed')}</p>
+        {mode === 'split' && (
+          <>
+            <div className="kv">
+              <span>{t('inv.computed.interest', { year })}</span>
+              <span className="num">
+                <output>{eur(interest)}</output>
+              </span>
+            </div>
+            <div className="kv">
+              <span>{t('inv.computed.amortization', { year })}</span>
+              <span className="num">
+                <output>{eur(amortization)}</output>
+              </span>
+            </div>
+          </>
+        )}
+        <div className="kv sum">
+          <span>
+            {t('inv.computed.payments', { year })}
+            {mode === 'monthly' && (
+              <small>{t('inv.computed.times', { months: owned.length, amount: eur(details.monthlyPayment) })}</small>
+            )}
+          </span>
+          <span className="num">
+            <output>{eur(payments)}</output>
+          </span>
+        </div>
+      </div>
+
       <ErrorNote message={error} />
       <div className="form-foot">
         <button className="btn primary small" disabled={busy || (detailsSaved && yearSaved)} onClick={save}>
