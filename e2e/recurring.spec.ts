@@ -11,6 +11,11 @@ const following = (iso: string) => {
   return d.toISOString().slice(0, 7);
 };
 const nextAfterNow = monthName(following(thisMonth));
+const lastMonth = (() => {
+  const d = new Date(`${thisMonth}-15T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  return d.toISOString().slice(0, 7);
+})();
 
 test.describe('recurring expenses in the apartment settings', () => {
   test('says nothing repeats yet, in the list of topics and on its own page', async ({ page, api }) => {
@@ -217,6 +222,43 @@ test.describe('repeating from the ordinary forms', () => {
     await expect(page.getByRole('button', { name: /Insurance/ })).toContainText('30,00 € a month');
   });
 
+  test('a repeating cost books on the day picked for it, which follows the date until it is typed', async ({ page, api }) => {
+    const apt = api.addApartment({ name: 'Flat' });
+    await page.goto('/');
+    await section(page, 'Costs');
+    await page.getByRole('button', { name: 'Add cost' }).click();
+
+    const sheet = page.getByRole('dialog', { name: 'Add cost' });
+    await sheet.getByLabel('Amount (€)').fill('150');
+    await sheet.getByLabel('Date').fill(`${lastMonth}-20`);
+    await expect(sheet.getByLabel('Day of the month', { exact: true })).toHaveCount(0); // only asked once it repeats
+    await sheet.getByRole('switch', { name: 'Repeat every month' }).click();
+    const day = sheet.getByLabel('Day of the month', { exact: true });
+    await expect(day).toHaveValue('20');
+    await sheet.getByLabel('Date').fill(`${Number(thisMonth.slice(0, 4)) - 1}-01-31`);
+    await expect(day).toHaveValue('28'); // not every month has the 31st
+
+    const save = sheet.getByRole('button', { name: 'Save' });
+    await day.fill('29');
+    await expect(save).toBeDisabled();
+    await expect(sheet.getByText('Books the same again')).toHaveCount(0);
+    await day.fill('5');
+    await sheet.getByLabel('Date').fill(`${lastMonth}-10`); // a typed day stays when the date changes
+    await expect(day).toHaveValue('5');
+    await expect(sheet.getByText(`on day 5, from ${monthName(thisMonth)}`)).toBeVisible();
+    await save.click();
+    await expect(sheet).toHaveCount(0);
+
+    expect(api.callsTo(`POST /api/apartments/${apt.id}/costs`)[0]!.body).toMatchObject({
+      date: `${lastMonth}-10`,
+      repeatMonthly: true,
+      repeatDayOfMonth: 5,
+    });
+    expect(apt.recurring).toEqual([expect.objectContaining({ kind: 'cost', amount: 150, dayOfMonth: 5 })]);
+    await openTopic(page, 'Recurring expenses');
+    await expect(page.getByRole('button', { name: /Maintenance charge/ })).toContainText(`day 5, books next in ${monthName(thisMonth)}`);
+  });
+
   test('a cost saved without the switch does not repeat, and the switch is not offered for an improvement', async ({ page, api }) => {
     const apt = api.addApartment({ name: 'Flat' });
     await page.goto('/');
@@ -263,6 +305,29 @@ test.describe('repeating from the ordinary forms', () => {
     await page.locator('.month.paid').first().click();
     await expect(sheet.getByRole('radio', { name: 'Paid', exact: true })).toBeChecked();
     await expect(sheet.getByRole('switch', { name: 'Repeat every month' })).toHaveCount(0);
+  });
+
+  test('repeating rent books on the day picked for it', async ({ page, api }) => {
+    const apt = api.addApartment({ name: 'Flat', monthlyRent: 800 });
+    await page.goto('/');
+    await section(page, 'Rent');
+    await page.locator('.month.todo-m').first().click();
+    const sheet = page.getByRole('dialog');
+    const received = await sheet.getByLabel('Received on').inputValue();
+    await sheet.getByRole('switch', { name: 'Repeat every month' }).click();
+    const day = sheet.getByLabel('Day of the month', { exact: true });
+    await expect(day).toHaveValue(String(Math.min(Number(received.slice(8, 10)), 28)));
+
+    const save = sheet.getByRole('button', { name: 'Save' });
+    await day.fill('');
+    await expect(save).toBeDisabled();
+    await day.fill('3');
+    await expect(sheet.getByText(/Books the same again every month on day 3, from/)).toBeVisible();
+    await save.click();
+    await expect(sheet).toHaveCount(0);
+
+    expect(api.callsTo('PUT')[0]!.body).toMatchObject({ repeatMonthly: true, repeatDayOfMonth: 3, receivedDate: received });
+    expect(apt.recurring).toEqual([expect.objectContaining({ kind: 'rent', amount: 800, dayOfMonth: 3 })]);
   });
 
   test('rent saved without the switch does not repeat', async ({ page, api }) => {

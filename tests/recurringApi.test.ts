@@ -172,6 +172,27 @@ describe('registering a cost or rent that repeats', () => {
     expect(apt.costs.map((c) => c.date)).toEqual([`${lastMonth}-01`, `${thisMonth}-01`]);
   });
 
+  it('repeats a cost on the day chosen for it rather than the day it was paid', async () => {
+    const id = await createApartment(alice);
+    // Paid on the 20th but due on the 1st, so this month's is booked whatever today's date.
+    const cost = { date: `${lastMonth}-20`, category: 'insurance', description: '', amount: 30, repeatMonthly: true, repeatDayOfMonth: 1 };
+
+    expect((await costs.POST(req('POST', cost), ctx({ id }))).status).toBe(201);
+
+    const apt = await view(id);
+    expect(apt.recurring).toEqual([expect.objectContaining({ kind: 'cost', dayOfMonth: 1, nextMonth: expect.any(String) })]);
+    expect(apt.costs.map((c) => c.date)).toEqual([`${lastMonth}-20`, `${thisMonth}-01`]);
+  });
+
+  it('refuses a repeat day that not every month has', async () => {
+    const id = await createApartment(alice);
+    for (const repeatDayOfMonth of [0, 29, 1.5]) {
+      const cost = { date: `${thisMonth}-01`, category: 'insurance', description: '', amount: 30, repeatMonthly: true, repeatDayOfMonth };
+      expect((await costs.POST(req('POST', cost), ctx({ id }))).status, `day ${repeatDayOfMonth}`).toBe(400);
+    }
+    expect((await view(id)).costs).toEqual([]);
+  });
+
   it('adds nothing when the box is not ticked', async () => {
     const id = await createApartment(alice);
     await costs.POST(req('POST', { date: `${thisMonth}-01`, category: 'insurance', description: '', amount: 30 }), ctx({ id }));
@@ -201,5 +222,24 @@ describe('registering a cost or rent that repeats', () => {
     const apt = await view(id);
     expect(apt.recurring).toEqual([expect.objectContaining({ kind: 'rent', amount: 800 })]);
     expect(apt.rents.map((r) => [r.month, r.amount])).toEqual([[lastMonth, 800], [thisMonth, 800]]);
+  });
+
+  it('repeats rent on the day chosen for it rather than the day it was received', async () => {
+    const id = await createApartment(alice);
+    const paid = { status: 'paid', amount: 800, receivedDate: `${lastMonth}-20`, note: '', repeatMonthly: true, repeatDayOfMonth: 1 };
+
+    expect((await rents.PUT(req('PUT', paid), ctx({ id, month: lastMonth }))).status).toBe(200);
+
+    const apt = await view(id);
+    expect(apt.recurring).toEqual([expect.objectContaining({ kind: 'rent', dayOfMonth: 1 })]);
+    expect(apt.rents.map((r) => [r.month, r.receivedDate])).toEqual([[lastMonth, `${lastMonth}-20`], [thisMonth, `${thisMonth}-01`]]);
+  });
+
+  it('refuses a rent repeat day past the 28th', async () => {
+    const id = await createApartment(alice);
+    const paid = { status: 'paid', amount: 800, receivedDate: `${lastMonth}-01`, note: '', repeatMonthly: true, repeatDayOfMonth: 31 };
+
+    expect((await rents.PUT(req('PUT', paid), ctx({ id, month: lastMonth }))).status).toBe(400);
+    expect((await view(id)).rents).toEqual([]);
   });
 });
