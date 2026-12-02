@@ -7,6 +7,7 @@ import {
   investmentYear,
   type InvestmentLedger,
 } from '@/lib/domain/investment';
+import { computeTax, ownerShare } from '@/lib/domain/tax';
 import { defaultSettings, type CostEntry, type RentEntry } from '@/lib/domain/types';
 
 const today = new Date('2026-11-24T12:00:00Z');
@@ -116,6 +117,32 @@ describe("a year's profit", () => {
       today,
     );
     expect(y.runningCosts).toBe(50.01);
+  });
+
+  it('rounds a cost of the whole home by the let share per category, as the tax declaration does, so the two agree to the cent', () => {
+    // Half let: each 10,01 € charge is 5,005 €, a line of 5,01 € in the declaration. Summed first, it would be 10,01 €.
+    const halfLet = ledger({
+      settings: { ...defaultSettings, letSharePct: 50 },
+      rents: [rent('2025-01', 1000, '2025-01-02')],
+      costs: [cost('2025-03-01', 'maintenance_charge', 10.01), cost('2025-03-01', 'water_charge', 10.01)],
+    });
+    const y = investmentYear(halfLet, 2025, today);
+    expect(y.runningCosts).toBe(10.02);
+    expect(y.profitBeforeTax).toBe(989.98);
+    expect(computeTax(halfLet, 2025, today).netIncome).toBe(989.98);
+  });
+
+  it("rounds the owner's part per category, as their declaration does, so the two agree to the cent", () => {
+    // A half owner: each 10,01 € cost is 5,005 €, a line of 5,01 € in their declaration.
+    const half = ledger({
+      mySharePct: 50,
+      rents: [rent('2025-01', 1000, '2025-01-02')],
+      costs: [cost('2025-03-01', 'repairs', 10.01), cost('2025-03-01', 'travel', 10.01)],
+    });
+    const y = investmentYear(half, 2025, today);
+    expect(y.runningCosts).toBe(10.02);
+    expect(y.profitBeforeTax).toBe(489.98);
+    expect(ownerShare(computeTax(half, 2025, today), 50).netIncome).toBe(489.98);
   });
 
   it('is all zero in a year with nothing in it', () => {
@@ -443,6 +470,24 @@ describe('the costs of a year by kind', () => {
       { category: 'maintenance_charge', amount: 90 },
       { category: 'repairs', amount: 50 },
     ]);
+  });
+
+  it("adds up to the year's costs to the cent", () => {
+    const halfLet = ledger({
+      settings: { ...defaultSettings, letSharePct: 50 },
+      costs: [
+        cost('2025-03-01', 'maintenance_charge', 10.01),
+        cost('2025-03-01', 'water_charge', 10.01),
+        cost('2025-04-01', 'improvement', 0.01),
+      ],
+    });
+    expect(costsByCategory(halfLet, 2025)).toEqual([
+      { category: 'maintenance_charge', amount: 5.01 },
+      { category: 'water_charge', amount: 5.01 },
+      { category: 'improvement', amount: 0.01 },
+    ]);
+    const y = investmentYear(halfLet, 2025, today);
+    expect(y.runningCosts + y.investments).toBe(10.03);
   });
 
   it('is empty in a year without costs', () => {

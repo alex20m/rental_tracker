@@ -1,4 +1,4 @@
-import { computeTax, ownerShare, round2 } from './tax';
+import { computeTax, letPartOf, ownerPartOf, ownerShare, round2 } from './tax';
 import { latestBalance, loanYear, monthsOwned, monthsPaid, type LoanInput } from './loan';
 import { CATEGORIES, type ApartmentView, type CostCategory, type CostEntry } from './types';
 
@@ -133,53 +133,62 @@ const yearOf = (date: string) => Number(date.slice(0, 4));
 /** A percentage to a tenth, or null when there is nothing to divide by. */
 const ratio = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
 
-/** The let part of a cost: a cost of the whole home counts only by the let share, as in the tax. */
-const letPart = (ledger: InvestmentLedger, c: CostEntry) =>
-  CATEGORIES[c.category].shared ? (c.amount * ledger.settings.letSharePct) / 100 : c.amount;
-
 /**
  * A cost logged as loan interest before the loan moved to the investment page
  * is no longer a cost: the loan is paid with the owner's loan payments.
  */
 const isCost = (c: CostEntry) => c.category !== 'loan_interest';
 
-/** Whether a cost improves or furnishes the flat, rather than running it. */
-function isInvestment(c: CostEntry): boolean {
-  const { treatment } = CATEGORIES[c.category];
+/** Whether a category improves or furnishes the flat, rather than running it. */
+function isInvestment(category: CostCategory): boolean {
+  const { treatment } = CATEGORIES[category];
   return treatment === 'improvement' || treatment === 'furniture';
 }
 
 /**
  * The owner's part of the costs paid in `year` up to the end of month
- * `through` (12: the whole year), by kind. Each sum is rounded before the
- * share is taken, so a month's running total and the year's agree to the cent.
+ * `through` (12: the whole year), by category, in the order first paid.
+ * Rounded per category as the tax declaration's lines are: the category's
+ * sum, its let part for a cost of the whole home, then the owner's share.
+ * So where every cost is deducted as paid, the costs here are the tax's to the
+ * cent, and every figure built from them adds up category by category.
  */
-function costsPaid(ledger: InvestmentLedger, year: number, through = 12) {
-  const sums = { running: 0, investment: 0 };
+function categoryCosts(ledger: InvestmentLedger, year: number, through = 12): [CostCategory, number][] {
+  const paid = new Map<CostCategory, number>();
   for (const c of ledger.costs) {
     if (!isCost(c) || yearOf(c.date) !== year || Number(c.date.slice(5, 7)) > through) continue;
-    sums[isInvestment(c) ? 'investment' : 'running'] += letPart(ledger, c);
+    paid.set(c.category, (paid.get(c.category) ?? 0) + c.amount);
   }
-  const part = (n: number) => round2((round2(n) * ledger.mySharePct) / 100);
-  return { runningCosts: part(sums.running), investmentCosts: part(sums.investment) };
+  return [...paid].map(([category, sum]) => [
+    category,
+    ownerPartOf(letPartOf(category, round2(sum), ledger.settings.letSharePct), ledger.mySharePct),
+  ]);
+}
+
+/** The owner's part of the costs paid in `year` up to the end of month `through`, by kind. */
+function costsPaid(ledger: InvestmentLedger, year: number, through = 12) {
+  const sum = (investment: boolean) =>
+    round2(
+      categoryCosts(ledger, year, through)
+        .filter(([category]) => isInvestment(category) === investment)
+        .reduce((a, [, amount]) => a + amount, 0),
+    );
+  return { runningCosts: sum(false), investmentCosts: sum(true) };
 }
 
 /** The owner's part of the maintenance charges paid in the year, by the let share as in the tax. */
 function maintenanceOf(ledger: InvestmentLedger, year: number): number {
-  const sum = ledger.costs
-    .filter((c) => c.category === 'maintenance_charge' && yearOf(c.date) === year)
-    .reduce((a, c) => a + letPart(ledger, c), 0);
-  return round2((round2(sum) * ledger.mySharePct) / 100);
+  return round2(
+    categoryCosts(ledger, year)
+      .filter(([category]) => category === 'maintenance_charge')
+      .reduce((a, [, amount]) => a + amount, 0),
+  );
 }
 
 /** The owner's part of the year's costs, by category, the largest first; improvements included. */
 export function costsByCategory(ledger: InvestmentLedger, year: number): { category: CostCategory; amount: number }[] {
-  const sums = new Map<CostCategory, number>();
-  for (const c of ledger.costs) {
-    if (isCost(c) && yearOf(c.date) === year) sums.set(c.category, (sums.get(c.category) ?? 0) + letPart(ledger, c));
-  }
-  return [...sums]
-    .map(([category, sum]) => ({ category, amount: round2((round2(sum) * ledger.mySharePct) / 100) }))
+  return categoryCosts(ledger, year)
+    .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount);
 }
 
