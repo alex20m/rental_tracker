@@ -12,7 +12,7 @@ import type { LoanMode, LoanMonth, LoanYear } from './types';
  */
 
 export interface LoanInput {
-  /** When the owner bought (YYYY-MM-DD, or '' when not known): no monthly payments before it, and of its month only the days from it on. */
+  /** When the owner bought (YYYY-MM-DD, or '' when not known): the same monthly payment is counted from the month after it. */
   purchaseDate: string;
   mode: LoanMode;
   /** What is paid to the bank a month, interest and repayment together; used only in the 'monthly' way. */
@@ -26,7 +26,7 @@ export interface LoanInput {
 export interface LoanYearFigures {
   /** Everything paid to the bank in the year. */
   payments: number;
-  /** The months it is made of: the months owned paid the same (the purchase month among them, though only its days owned are paid), or the months entered one by one. */
+  /** The months it is made of: the months after the purchase month, paid the same, or the months entered one by one. */
   months: number;
   /** The interest and the repayment, known only when entered month by month. */
   interest: number | null;
@@ -45,29 +45,22 @@ export function monthsOwned(purchaseDate: string, year: number, today: Date): nu
   return Array.from({ length: Math.max(last - first + 1, 0) }, (_, i) => first + i);
 }
 
-/** How many months of `year` the loan was paid (see `monthsOwned`). */
-export const monthsPaid = (purchaseDate: string, year: number, today: Date) => monthsOwned(purchaseDate, year, today).length;
-
 /**
- * How much of `year`'s months the loan was paid, in months: every month owned
- * counts whole, except the purchase month, which counts only for its days from
- * the day of the purchase on (bought on 15 September: 16 of its 30 days).
+ * How many months of `year` the same monthly payment is counted for: the months
+ * owned, less the purchase month. The first payment is the month after the
+ * purchase, and in full (bought in October: November on; in December: none that year).
  */
-function monthsPaidByDay(purchaseDate: string, year: number, today: Date): number {
-  const months = monthsPaid(purchaseDate, year, today);
-  if (!purchaseDate || months === 0 || Number(purchaseDate.slice(0, 4)) !== year) return months;
-  const month = Number(purchaseDate.slice(5, 7));
-  const day = Number(purchaseDate.slice(8, 10));
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return months - 1 + (daysInMonth - day + 1) / daysInMonth;
+export function monthsPaid(purchaseDate: string, year: number, today: Date): number {
+  const owned = monthsOwned(purchaseDate, year, today);
+  const boughtThisYear = purchaseDate.startsWith(`${year}-`);
+  return boughtThisYear ? owned.filter((m) => m !== Number(purchaseDate.slice(5, 7))).length : owned.length;
 }
 
 export function loanYear(loan: LoanInput, year: number, today: Date = new Date()): LoanYearFigures {
   const balance = loan.years.find((y) => y.year === year)?.balance ?? null;
   if (loan.mode === 'monthly') {
     const months = monthsPaid(loan.purchaseDate, year, today);
-    const paid = monthsPaidByDay(loan.purchaseDate, year, today);
-    return { payments: round2(loan.monthlyPayment * paid), months, interest: null, amortization: null, balance };
+    return { payments: round2(loan.monthlyPayment * months), months, interest: null, amortization: null, balance };
   }
   const entered = loan.months.filter((m) => m.month.startsWith(`${year}-`));
   const interest = round2(entered.reduce((a, m) => a + m.interest, 0));

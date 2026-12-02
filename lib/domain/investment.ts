@@ -1,5 +1,5 @@
 import { computeTax, ownerShare, round2 } from './tax';
-import { latestBalance, loanYear, monthsOwned, type LoanInput } from './loan';
+import { latestBalance, loanYear, monthsOwned, monthsPaid, type LoanInput } from './loan';
 import { CATEGORIES, type ApartmentView, type CostCategory, type CostEntry } from './types';
 
 /**
@@ -248,7 +248,9 @@ export function investmentGaps(ledger: InvestmentLedger, year: number, today: Da
     const owned = loanMonthsOf(ledger, year, today).length > 0;
     if (!d?.loanAmount) gaps.push('loanAmount');
     if (owned && year < today.getFullYear() && loanYear(loan, year, today).balance === null) gaps.push('balance');
-    if (owned && loanYear(loan, year, today).payments === 0) gaps.push('payments');
+    // Paid the same every month, a year bought in December has no payments to ask for.
+    const paid = loan.mode === 'monthly' ? monthsPaid(loan.purchaseDate, year, today) > 0 : owned;
+    if (paid && loanYear(loan, year, today).payments === 0) gaps.push('payments');
   }
   const hasDebtShare = hasDebtShareOf(ledger);
   if (hasDebtShare === null) gaps.push('hasDebtShare');
