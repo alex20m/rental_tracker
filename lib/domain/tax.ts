@@ -87,6 +87,17 @@ export const round2 = (n: number) => {
 
 const yearOf = (date: string) => Number(date.slice(0, 4));
 
+/**
+ * The let part of what was paid in one category: a cost of the whole home
+ * counts only by the let share. Taken of the category's sum and rounded, as a
+ * line of the declaration is, so every figure built from it adds up line by line.
+ */
+export const letPartOf = (category: CostCategory, paid: number, letSharePct: number) =>
+  CATEGORIES[category].shared ? round2((paid * letSharePct) / 100) : paid;
+
+/** An owner's part of an amount of the whole apartment, rounded to the cent. */
+export const ownerPartOf = (amount: number, sharePct: number) => round2((amount * sharePct) / 100);
+
 export function estimateCapitalTax(net: number, year: number = LATEST_RULES_YEAR): number {
   if (net <= 0) return 0;
   const { lowRate, highRate, limit } = rulesFor(year).capitalIncome;
@@ -338,7 +349,7 @@ export function computeTax(ledger: Ledger, year: number, today: Date = new Date(
       fi: CATEGORIES[cat].fi,
       deductible,
       // A cost of the whole home counts by the let share; a refused one is shown as paid.
-      amount: deductible && CATEGORIES[cat].shared ? round2((paid * s.letSharePct) / 100) : paid,
+      amount: deductible ? letPartOf(cat, paid, s.letSharePct) : paid,
     };
   }).filter((l) => l.amount !== 0);
 
@@ -371,7 +382,7 @@ export function computeTax(ledger: Ledger, year: number, today: Date = new Date(
  * the owner's declaration adds up line by line.
  */
 export function ownerShare(t: TaxFigures, sharePct: number): OwnerShare {
-  const part = (n: number) => round2((n * sharePct) / 100);
+  const part = (n: number) => ownerPartOf(n, sharePct);
   const lines = t.lines.map((l) => ({ ...l, amount: part(l.amount) }));
   // Kept line for line, like `lines`, so each of the apartment's lines has the owner's part beside it.
   const depreciation = t.depreciationLines.map((d) => ({ ...d, amount: part(d.amount) }));
