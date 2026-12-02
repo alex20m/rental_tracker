@@ -42,8 +42,8 @@ const lengths = (marks: Locator, side: 'width' | 'height') =>
   marks.evaluateAll((els, s) => els.map((e) => Math.round(parseFloat((e as HTMLElement).style[s as 'width']) * 10) / 10), side);
 
 /**
- * Bought in June 2024 for 100 000 € (120 000 € debt-free) with 80 000 € of loan, paid at 500 € a month: seven
- * months in 2024, twelve in 2025; the balances filled in from the bank's statements. 800 € of rent each year, a
+ * Bought in June 2024 for 100 000 € (120 000 € debt-free) with 80 000 € of loan, paid at 500 € a month from the month
+ * after: six months in 2024, twelve in 2025; the balances filled in from the bank's statements. 800 € of rent each year, a
  * 200 € repair in March 2025.
  */
 const bought = {
@@ -291,7 +291,7 @@ test.describe('the apartment as your investment', () => {
       'Loan left 31.12.2025, filled in74 000,00 €',
     ]);
     const info = await openInfo(page, statement.getByRole('button', { name: 'About Loan payments' }));
-    await expect(info).toContainText('the monthly payment times the months, the month of the purchase counting only for its days from the day you bought, or the interest and repayment you filled in month by month');
+    await expect(info).toContainText('the monthly payment times the months, from the month after the purchase, or the interest and repayment you filled in month by month');
   });
 
   test('lists the costs by kind, the largest first, each a bar against the largest', async ({ page, api }) => {
@@ -317,11 +317,11 @@ test.describe('the apartment as your investment', () => {
     await openInvestment(page);
 
     const years = region(page, 'Cash flow by year');
-    // 2024: 800 € of rent less seven months at 500 €.
-    await expect(years.locator('.pc-labels li')).toHaveText(['2024−2 700 €', '2025−5 400 €']);
+    // 2024: 800 € of rent less six months at 500 €, July to December.
+    await expect(years.locator('.pc-labels li')).toHaveText(['2024−2 200 €', '2025−5 400 €']);
     await expect(years.locator('.pc-labels li.now')).toHaveText('2025−5 400 €');
     await expect(years.locator('.pc-col i').first()).toHaveClass(/down/);
-    await expect(years.locator('.kv')).toHaveText('In all 2024–2025−8 100,00 €');
+    await expect(years.locator('.kv')).toHaveText('In all 2024–2025−7 600,00 €');
   });
 
   test('sets the value against the loan, and closes on the return since the purchase in rows that add up', async ({ page, api }) => {
@@ -339,11 +339,11 @@ test.describe('the apartment as your investment', () => {
       // −5 400 € against 22 000 € of own money.
       'Cash-on-cash return−24,5 %',
     ]);
-    // −8 100 € on the account, and 36 000 € of equity now for 22 000 € put in.
+    // −7 600 € on the account, and 36 000 € of equity now for 22 000 € put in.
     await expect(value.locator('.since .kv')).toHaveText([
-      'Cash flow since 2024−8 100,00 €',
+      'Cash flow since 2024−7 600,00 €',
       'Growth in your equity14 000,00 €',
-      'Total return5 900,00 €',
+      'Total return6 400,00 €',
     ]);
     const info = await openInfo(page, value.getByRole('button', { name: 'About Growth in your equity' }));
     await expect(info).toHaveText(

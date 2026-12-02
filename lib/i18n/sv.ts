@@ -744,6 +744,6 @@ export const sv: Record<MessageKey, string> = {
   'inv.computed.payments': 'Lånebetalningar {year}',
   'inv.monthlyPayment': 'Månadsbetalning, ränta och amortering tillsammans (€)',
   'inv.row.payments': 'Lånebetalningar',
-  'inv.row.paymentsInfo': 'Allt du betalade banken under året: månadsbetalningen gånger månaderna, där köpmånaden bara räknas för dagarna från köpdagen, eller räntan och amorteringen du fyllt i månad för månad.',
+  'inv.row.paymentsInfo': 'Allt du betalade banken under året: månadsbetalningen gånger månaderna, från månaden efter köpet, eller räntan och amorteringen du fyllt i månad för månad.',
   'nav.investment': 'Investering',
 };

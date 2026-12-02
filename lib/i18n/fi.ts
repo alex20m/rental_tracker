@@ -742,6 +742,6 @@ export const fi: Record<MessageKey, string> = {
   'inv.computed.payments': 'Lainanmaksut {year}',
   'inv.monthlyPayment': 'Kuukausierä, korko ja lyhennys yhteensä (€)',
   'inv.row.payments': 'Lainanmaksut',
-  'inv.row.paymentsInfo': 'Kaikki, mitä maksoit pankille vuoden aikana: kuukausierä kertaa kuukaudet, ostokuukaudesta vain päivät ostopäivästä alkaen, tai kuukausittain syöttämäsi korko ja lyhennys.',
+  'inv.row.paymentsInfo': 'Kaikki, mitä maksoit pankille vuoden aikana: kuukausierä kertaa kuukaudet, ostoa seuraavasta kuukaudesta alkaen, tai kuukausittain syöttämäsi korko ja lyhennys.',
   'nav.investment': 'Sijoitus',
 };

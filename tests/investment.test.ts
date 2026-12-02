@@ -545,6 +545,16 @@ describe('what the owner has not filled in yet', () => {
     expect(investmentGaps(complete, 2026, today)).toEqual([]);
   });
 
+  it('asks for no payments of the same every month in a year bought in December, which has none, but still for its balance', () => {
+    const december = { ...mySale, purchaseDate: '2024-12-10' };
+    expect(investmentGaps(ledger({ mySale: december, myInvestment: { ...details, monthlyPayment: 0 } }), 2024, today)).toEqual(['balance']);
+    // The next year has payments, and asks for them while none is filled in.
+    expect(investmentGaps(ledger({ mySale: december, myInvestment: { ...details, monthlyPayment: 0 } }), 2025, today)).toEqual([
+      'balance',
+      'payments',
+    ]);
+  });
+
   it('asks nothing of the loan in a year before the purchase, nor of one still to come', () => {
     const loan = ledger({ mySale, myInvestment: { ...details, monthlyPayment: 0 } });
     expect(investmentGaps(loan, 2023, today)).toEqual([]);
